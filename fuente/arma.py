@@ -1,0 +1,45 @@
+# Arma public/ a partir del diseño: python3 fuente/arma.py
+import re,hashlib,os
+AQUI=os.path.dirname(os.path.abspath(__file__)); PUB=AQUI+'/../public/'
+t=open(AQUI+'/plantillas.py').read(); t=t[:t.index("js=open('logica.js')")]
+g={}; exec(t,g); CEL,WEB=g['CEL'],g['WEB']; js=open(AQUI+'/logica.js').read()
+IMG={'38aa':'chilaquiles-440.webp','5af8':'mole-440.webp','282b':'enchiladas-440.webp','5844':'pozole-440.webp','271e':'sopes-440.webp','ee13':'molletes-440.webp','2fcf':'comida-440.webp','2d5d':'jericalla-440.webp','47ab':'agua-440.webp','4fb2':'jugo-440.webp','b781':'cafe-440.webp','b6b7':'logo-jacaranda.svg','2a9b':'logo-jitomate.svg','9c95':'logo-nopal.svg','c602':'logo-anil.svg','8cd4':'logo-mamey.svg','30c9':'bien-visto.svg'}
+im=lambda s: re.sub(r'/_blob/([0-9a-f]{4})[0-9a-f]+',lambda m:'img/'+IMG[m[1]],s)
+CEL=CEL.replace('width:390px;max-width:100%;height:{{altoPx}}','width:100%;height:100dvh').replace('padding:6px 6px 14px','padding:6px 6px calc(8px + env(safe-area-inset-bottom))')
+WEB=WEB.replace('min-height:{{altoPx}}','min-height:100vh').replace('max-height:780px','max-height:calc(100vh - 120px)')
+WEB=WEB.replace('<aside style="','<aside style="position:sticky;top:0;align-self:flex-start;height:100vh;overflow-y:auto;scrollbar-width:none;')
+assert '{{altoPx}}' not in CEL+WEB
+js=re.sub(r"altoPx: [^\n]*?\+ 'px', ","",js)
+app=im(js)
+app='function crea(WEB, DCLogic) {\n'+app+'\nreturn Component;\n}\n'+open(AQUI+'/motor.js').read()
+open(PUB+'app.js','w').write(app); v=hashlib.md5((app+CEL+WEB).encode()).hexdigest()[:8]
+open(PUB+'index.html','w').write(im(f'''<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<title>Panel de tu menú, Bien Visto</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="icon" href="img/favicon.svg">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+{re.search(r'<link rel="stylesheet" href="https://fonts[^>]+>',open(AQUI+'/plantillas.py').read())[0]}
+<style>
+html{{-webkit-text-size-adjust:100%}}body{{margin:0;background:#fff}}
+button,a,input,select,textarea{{touch-action:manipulation}}
+:focus-visible{{outline:3px solid #12302B;outline-offset:2px}}
+@keyframes sube{{from{{transform:translateY(28px)}}}}
+button:active{{transform:scale(.97)}}
+@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}button:active{{transform:none}}}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<noscript><p style="padding:24px;font:18px/1.5 sans-serif">Activa JavaScript en tu navegador para usar el panel.</p></noscript>
+<template id="celular">{CEL}</template>
+<template id="computadora">{WEB}</template>
+<script src="preact.js"></script>
+<script src="app.js?v={v}"></script>
+</body>
+</html>
+'''))

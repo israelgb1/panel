@@ -1,0 +1,8 @@
+/*
+  X-Robots-Tag: noindex
+  X-Frame-Options: DENY
+  Referrer-Policy: same-origin
+/app.js
+  Cache-Control: public, max-age=31536000, immutable
+/img/*
+  Cache-Control: public, max-age=86400
