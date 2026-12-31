@@ -113,7 +113,7 @@ const abreEd = (p) => ({ n: p.n, d: p.d, s: p.s, f: p.f, t: p.t, g: p.g, h: p.h,
 const VACIO = { n: '', d: '', s: '', f: '', t: [], g: [], h: null, pr: [['', '']] };
 const INI = {
   pantalla: 'inicio', lista: BASE, q: '', filtro: '', soloNo: false, hoja: null, ed: null, edId: null, consejo: false, err: false, aviso: null, vista: 'franja', barra: null,
-  hoy: { sopa: 'Fideo', gs: [], agua: 'Jamaica' }, hoyListo: null, otros: [], otro: '', cerrado: false, rest: REST, R: null, menus: MENUS, secs: SECS, pd: HOY, ph: AHORA, masivo: null, codigo: false, correo: '',
+  hoy: { sopa: 'Fideo', gs: [], agua: 'Jamaica' }, hoyListo: null, otros: [], otro: '', propios: [], otroAv: false, cerrado: false, rest: REST, R: null, menus: MENUS, secs: SECS, pd: HOY, ph: AHORA, masivo: null, codigo: false, correo: '',
   cambios: [
     { id: 'a', txt: 'Lengua en salsa verde: se acabó', hora: '11:40 am', rev: (s) => ({ lista: s.lista.map((p) => (p.id === 17 ? { ...p, hay: true } : p)) }) },
     { id: 'b', txt: 'Sopes: de $85 a $88', hora: '9:15 am', rev: (s) => ({ lista: s.lista.map((p) => (p.id === 6 ? { ...p, pr: [['', 85]] } : p)) }) }
@@ -153,7 +153,7 @@ class Component extends DCLogic {
   origen(s) { return s.edId === null ? VACIO : abreEd(s.lista.find((p) => p.id === s.edId) || BASE[0]); }
   sucio(s) { return (s.ed && !igual(s.ed, this.origen(s))) || (s.R && !igual(s.R, s.rest)); }
   sale(d) {
-    const s = this.s(), va = () => this.setState({ hoja: null, ed: null, R: null, err: false, consejo: false, ...d });
+    const s = this.s(), va = () => this.setState({ hoja: null, ed: null, R: null, err: false, consejo: false, otroAv: false, ...d });
     if (this.sucio(s)) this.setState({ hoja: { t: 'dejar', va } }); else va();
   }
   abre(id, mas) { this.sale({ pantalla: WEB ? 'menu' : 'editar', edId: id, masivo: null, nuevo: id === null, ...mas }); }
@@ -202,11 +202,14 @@ class Component extends DCLogic {
     const pone = (d) => pon({ ed: { ...E, ...d } });
     const faltan = { n: !E.n.trim(), pr: E.pr.some((x) => !Number(x[1])) || (E.pr.length > 1 && E.pr.some((x) => !x[0].trim())), s: !E.s };
     const conAlgo = sucio || esNuevo, ver = (k) => s.err && faltan[k];
+    // Avisos escritos por el dueño: los que ya usa en otros platillos salen como opción.
+    const propios = [...new Set([...L.flatMap((x) => x.t), ...s.propios, ...E.t])].filter((n) => !AVISOS.includes(n));
+    const conOtro = () => { const n = mayus((E.ot || '').trim().replace(/\s+/g, ' ')), ya = [...AVISOS, ...propios].find((x) => x.toLowerCase() === n.toLowerCase()) || n; return !n || E.t.includes(ya) ? E.t : [...E.t, ya]; };
     const guardaEd = () => {
       if (!conAlgo) return;
       if (faltan.n || faltan.pr || faltan.s) return pon({ err: true });
-      const p = L.find((x) => x.id === s.edId), datos = { ...E, n: E.n.trim(), d: E.d.trim(), pr: E.pr.map((x) => [x[0].trim(), Number(x[1])]) };
-      const fuera = { ed: null, err: false, consejo: false, hoja: null, ...(WEB ? {} : { pantalla: 'menu' }) };
+      const p = L.find((x) => x.id === s.edId), datos = { ...E, ot: undefined, t: conOtro(), n: E.n.trim(), d: E.d.trim(), pr: E.pr.map((x) => [x[0].trim(), Number(x[1])]) };
+      const fuera = { ed: null, otroAv: false, err: false, consejo: false, hoja: null, ...(WEB ? {} : { pantalla: 'menu' }) };
       const sigue = () => {
         this.cierra();
         const id = Math.max(...L.map((x) => x.id)) + 1;
@@ -229,7 +232,8 @@ class Component extends DCLogic {
       masTamano: () => pone({ pr: E.pr.length === 1 ? [[E.pr[0][0] || 'Chico', E.pr[0][1]], ['Grande', '']] : [...E.pr, ['', '']] }), tamanoBoton: E.pr.length > 1 ? 'Agregar otro tamaño' : 'Tiene varios tamaños',
       grupos: E.g.map((x, i) => ({ n: x.n, regla: x.t === U ? '(elige una)' : '(opcional)', txt: mayus(op(x.o)), abre: () => pon({ hoja: { t: 'grupo', i, n: x.n, k: x.t, o: x.o } }) })),
       masGrupo: () => pon({ hoja: { t: 'grupo', i: -1, n: '', k: U, o: [['', ''], ['', '']] } }),
-      etiquetas: AVISOS.map((n) => { const on = E.t.includes(n); return { n, on, ...pinta(on), cambia: () => pone({ t: on ? E.t.filter((x) => x !== n) : [...E.t, n] }) }; }),
+      etiquetas: [...AVISOS, ...propios].map((n) => { const on = E.t.includes(n); return { n, on, ...pinta(on), cambia: () => pone({ t: on ? E.t.filter((x) => x !== n) : [...E.t, n] }) }; }).concat({ n: 'Otro', on: false, ...pinta(false), cambia: () => pon({ otroAv: !s.otroAv, ed: { ...E, ot: undefined } }) }),
+      otroAv: s.otroAv, ot: E.ot || '', ponOt: (e) => pone({ ot: val(e).slice(0, 30) || undefined }), agregaOt: () => { const t = conOtro(); pon({ ed: { ...E, t, ot: undefined }, propios: [...s.propios, ...t], otroAv: false }); },
       horario: horarioTxt(E.h), abreHorario: () => pon({ hoja: { t: 'horario', h: E.h || { d: SEMANA.map((x) => x[0]).filter((x) => s.rest.t[x].length), de: 8, a: 18 }, siempre: !E.h } }),
       abreImagen: () => pon({ hoja: { t: 'imagen' } }), abreSeccion: () => pon({ hoja: { t: 'secciones', para: 'platillo' } }),
       boton: !conAlgo ? 'Sin cambios por guardar' : esNuevo ? 'Guardar platillo' : 'Guardar cambios', botonFondo: conAlgo ? '#0E6B5C' : '#D6E3DD', botonTexto: conAlgo ? '#FFFFFF' : '#3F544E', guarda: guardaEd,
