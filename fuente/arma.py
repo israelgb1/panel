@@ -2,7 +2,7 @@
 import re,hashlib,os
 AQUI=os.path.dirname(os.path.abspath(__file__)); PUB=AQUI+'/../public/'
 t=open(AQUI+'/plantillas.py').read(); t=t[:t.index("js=open('logica.js')")]
-g={}; exec(t,g); CEL,WEB=g['CEL'],g['WEB']; js=open(AQUI+'/logica.js').read()
+g={}; exec(t,g); CEL,WEB,SUC=g['CEL'],g['WEB'],g['SUC']; js=open(AQUI+'/logica.js').read()
 IMG={'38aa':'chilaquiles-440.webp','5af8':'mole-440.webp','282b':'enchiladas-440.webp','5844':'pozole-440.webp','271e':'sopes-440.webp','ee13':'molletes-440.webp','2fcf':'comida-440.webp','2d5d':'jericalla-440.webp','47ab':'agua-440.webp','4fb2':'jugo-440.webp','b781':'cafe-440.webp','b6b7':'logo-jacaranda.svg','2a9b':'logo-jitomate.svg','9c95':'logo-nopal.svg','c602':'logo-anil.svg','8cd4':'logo-mamey.svg','30c9':'bien-visto.svg'}
 im=lambda s: re.sub(r'/_blob/([0-9a-f]{4})[0-9a-f]+',lambda m:'img/'+IMG[m[1]],s)
 CEL=CEL.replace('width:390px;max-width:100%;height:{{altoPx}}','width:100%;height:100dvh').replace('padding:6px 6px 14px','padding:6px 6px calc(8px + env(safe-area-inset-bottom))')
@@ -12,14 +12,16 @@ assert '{{altoPx}}' not in CEL+WEB
 js=re.sub(r"altoPx: [^\n]*?\+ 'px', ","",js)
 app=im(js)
 app="""// Habla con src/index.js. Sin sesión, Access responde con una redirección
+const RESTAURANTE = (new URLSearchParams(location.search).get('r') || '').replace(/[^a-z0-9-]/g, '');
+let elegido = RESTAURANTE, OTROS = false;
 async function api(que, manda) {
-  const foto = manda instanceof Blob, r = await fetch('/api/' + que, { redirect: 'manual', ...(manda ? { method: foto ? 'POST' : 'PUT', body: foto ? manda : JSON.stringify(manda), headers: foto ? {} : { 'Content-Type': 'application/json' } } : {}) });
+  const foto = manda instanceof Blob, r = await fetch('/api/' + que + (elegido ? '?r=' + elegido : ''), { redirect: 'manual', ...(manda ? { method: foto ? 'POST' : 'PUT', body: foto ? manda : JSON.stringify(manda), headers: foto ? {} : { 'Content-Type': 'application/json' } } : {}) });
   if (r.type === 'opaqueredirect' || r.status === 401) return { ok: false, motivo: 'sesion' };
   return r.json();
 }
 function crea(WEB, DCLogic, DATOS) {
-"""+app+'\nreturn Component;\n}\n'+open(AQUI+'/motor.js').read()
-open(PUB+'app.js','w').write(app); v=hashlib.md5((app+CEL+WEB).encode()).hexdigest()[:8]
+"""+app+'\nreturn Component;\n}\n'+open(AQUI+'/restaurantes.js').read()+open(AQUI+'/motor.js').read()
+open(PUB+'app.js','w').write(app); v=hashlib.md5((app+CEL+WEB+SUC).encode()).hexdigest()[:8]
 open(PUB+'index.html','w').write(im(f'''<!doctype html>
 <html lang="es-MX">
 <head>
@@ -45,6 +47,7 @@ button:active{{transform:scale(.97)}}
 <noscript><p style="padding:24px;font:18px/1.5 sans-serif">Activa JavaScript en tu navegador para usar el panel.</p></noscript>
 <template id="celular">{CEL}</template>
 <template id="computadora">{WEB}</template>
+<template id="restaurantes">{SUC}</template>
 <script src="preact.js"></script>
 <script src="app.js?v={v}"></script>
 </body>

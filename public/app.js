@@ -1,6 +1,8 @@
 // Habla con src/index.js. Sin sesión, Access responde con una redirección
+const RESTAURANTE = (new URLSearchParams(location.search).get('r') || '').replace(/[^a-z0-9-]/g, '');
+let elegido = RESTAURANTE, OTROS = false;
 async function api(que, manda) {
-  const foto = manda instanceof Blob, r = await fetch('/api/' + que, { redirect: 'manual', ...(manda ? { method: foto ? 'POST' : 'PUT', body: foto ? manda : JSON.stringify(manda), headers: foto ? {} : { 'Content-Type': 'application/json' } } : {}) });
+  const foto = manda instanceof Blob, r = await fetch('/api/' + que + (elegido ? '?r=' + elegido : ''), { redirect: 'manual', ...(manda ? { method: foto ? 'POST' : 'PUT', body: foto ? manda : JSON.stringify(manda), headers: foto ? {} : { 'Content-Type': 'application/json' } } : {}) });
   if (r.type === 'opaqueredirect' || r.status === 401) return { ok: false, motivo: 'sesion' };
   return r.json();
 }
@@ -25,8 +27,8 @@ const PLANTILLAS = [
 // Aspectos de la plantilla Mexicana: mismos platillos, otra presentación. Se combinan con cualquier color y letra.
 const ASPECTOS = [['mantel', 'Mantel', 'Borde ondulado y flores'], ['azulejo', 'Azulejo', 'Todo en piezas de talavera'], ['letrero', 'Letrero', 'Pintado a mano, con sombra']];
 const TINTAS = { jacaranda: ['#3E1F4B', '#2B1236'], jitomate: ['#4A0F0C', '#4A0F0C'], nopal: ['#123F2A', '#0B2E1E'], anil: ['#0D2552', '#081A3D'], mamey: ['#3B120B', '#FFD9C7'] };
-const MENU = 'https://menu.bienvisto.com.mx/dona-jacaranda/plantilla-1/';
-const enVivo = (R) => MENU + '?aspecto=' + R.asp + '&letra=' + R.letra + '&paleta=' + R.pal;
+const ligaMenu = (s) => DOMINIO + s.ruta + (s.publicado ? '?' : '?vista=' + s.vista + '&');
+const enVivo = (s, R) => ligaMenu(s) + 'aspecto=' + R.asp + '&letra=' + R.letra + '&paleta=' + R.pal;
 const wa = (txt) => 'https://wa.me/522201435851?text=' + encodeURIComponent(txt);
 const fotoDe = (f) => F[f] || (/^\/fotos\//.test(f || '') ? DOMINIO + f : /^blob:/.test(f || '') ? f : '');
 // Archivos: se preparan en el propio teléfono o computadora y luego se suben ya listos.
@@ -141,7 +143,7 @@ const INI = {
   hoy: DATOS.hoyListo || { sopa: 'Fideo', gs: [], agua: 'Jamaica' }, otro: '', propios: [], otroAv: false, R: null, pd: HOY, ph: Math.min(23, Math.max(5, Math.round(AHORA * 2) / 2)), masivo: null, codigo: false, correo: '', cambios: [], ...DATOS
 };
 // Lo que se guarda en la base; lo demás solo vive en la pantalla
-const GUARDA = ['lista', 'secs', 'menus', 'rest', 'hoyListo', 'otros', 'cerrado'];
+const GUARDA = ['lista', 'secs', 'menus', 'rest', 'hoyListo', 'otros', 'cerrado', 'publicado'];
 let cola = Promise.resolve(), cuenta = 0;
 class Component extends DCLogic {
   state = {};
@@ -175,7 +177,7 @@ class Component extends DCLogic {
   }
   revierte(c) { this.guarda('Listo, quedó como antes.', (st) => ({ ...c.rev(st), cambios: st.cambios.filter((x) => x.id !== c.id) })); }
   cambia(id, d) { return (s) => ({ lista: s.lista.map((p) => (p.id === id ? { ...p, ...d } : p)) }); }
-  origen(s) { return s.edId === null ? VACIO : abreEd(s.lista.find((p) => p.id === s.edId) || s.lista[0]); }
+  origen(s) { const p = s.edId === null ? null : s.lista.find((x) => x.id === s.edId) || s.lista[0]; return p ? abreEd(p) : VACIO; }
   sucio(s) { return (s.ed && !igual(s.ed, this.origen(s))) || (s.R && !igual(s.R, s.rest)); }
   sale(d) {
     const s = this.s(), va = () => this.setState({ hoja: null, ed: null, R: null, err: false, consejo: false, otroAv: false, ...d });
@@ -359,9 +361,9 @@ class Component extends DCLogic {
       redes: R.redes.map((x, i) => { const mueve = (d) => () => { const a = [...R.redes], b = i + d; if (b < 0 || b >= a.length) return; [a[i], a[b]] = [a[b], a[i]]; ponR({ redes: a }); }; return { n: red(x.k)[1], txt: x.ver ? redTxt(x) : 'Oculto', icono: red(x.k)[5], voz: 'Editar ' + red(x.k)[1], sube: mueve(-1), baja: mueve(1), vozS: 'Subir ' + red(x.k)[1], vozB: 'Bajar ' + red(x.k)[1], cs: i ? '#0E6B5C' : '#C3D0CA', cb: i < R.redes.length - 1 ? '#0E6B5C' : '#C3D0CA', ps: !i, pb: i === R.redes.length - 1, abre: () => pon({ hoja: { t: 'red', i, ...x } }) }; }),
       redesVe: R.redes.filter((x) => x.ver).map((x) => ({ n: red(x.k)[1], icono: red(x.k)[5] })), hayRedes: R.redes.some((x) => x.ver), sinRedes: !R.redes.length, masRed: () => pon({ hoja: { t: 'red', i: -1, k: (REDES.find((x) => !R.redes.some((y) => y.k === x[0])) || REDES[0])[0], v: '', ver: true } }),
       ft: LT[2], fc: LT[3], fw: grosor(LT[0]), letras: LETRAS.map(([k, n, ft, fc]) => ({ n, ft, fc, fw: grosor(k), on: R.letra === k, borde: R.letra === k ? '#0E6B5C' : '#CFDDD6', fondo: R.letra === k ? '#E7F0EC' : '#FFFFFF', elige: () => ponR({ letra: k }) })),
-      paletas: PALETAS.map(([k, n, a, b]) => ({ n, a, b, ft: LT[2], fw: grosor(LT[0]), on: R.pal === k, borde: R.pal === k ? '#0E6B5C' : '#CFDDD6', fondo: R.pal === k ? '#E7F0EC' : '#FFFFFF', elige: () => ponR({ pal: k }) })), fondo: P[2], acento: P[3], sobre: P[4], hoja: P[3], tinta: TINTAS[R.pal][0], sombra: TINTAS[R.pal][1], mantel: R.asp === 'mantel', azulejo: R.asp === 'azulejo', letrero: R.asp === 'letrero', vivo: enVivo(R), titSombra: R.asp === 'letrero' ? '2px 2px 0 ' + (R.pal === 'mamey' ? '#FFD9C7' : P[3]) : 'none', filaBorde: R.asp === 'azulejo' ? '3px solid color-mix(in srgb,' + P[2] + ' 26%,#fff)' : '0',
+      paletas: PALETAS.map(([k, n, a, b]) => ({ n, a, b, ft: LT[2], fw: grosor(LT[0]), on: R.pal === k, borde: R.pal === k ? '#0E6B5C' : '#CFDDD6', fondo: R.pal === k ? '#E7F0EC' : '#FFFFFF', elige: () => ponR({ pal: k }) })), fondo: P[2], acento: P[3], sobre: P[4], hoja: P[3], tinta: TINTAS[R.pal][0], sombra: TINTAS[R.pal][1], mantel: R.asp === 'mantel', azulejo: R.asp === 'azulejo', letrero: R.asp === 'letrero', vivo: enVivo(s, R), titSombra: R.asp === 'letrero' ? '2px 2px 0 ' + (R.pal === 'mamey' ? '#FFD9C7' : P[3]) : 'none', filaBorde: R.asp === 'azulejo' ? '3px solid color-mix(in srgb,' + P[2] + ' 26%,#fff)' : '0',
       aspectos: ASPECTOS.map(([k, n, d]) => ({ n, d, mantel: k === 'mantel', azulejo: k === 'azulejo', letrero: k === 'letrero', on: R.asp === k, borde: R.asp === k ? '#0E6B5C' : '#CFDDD6', fondo: R.asp === k ? '#E7F0EC' : '#FFFFFF', elige: () => ponR({ asp: k }) })),
-      logo: fotoDe(R.logo) || P[5], tit: R.pal === 'mamey' ? '#A63A12' : P[2],
+      logo: fotoDe(R.logo) || (s.ejemplo ? P[5] : ''), hayLogo: !!R.logo || s.ejemplo, sinLogo: !R.logo && !s.ejemplo, quitaTxt: s.ejemplo ? 'Volver al de antes' : 'Quitar el logo', tit: R.pal === 'mamey' ? '#A63A12' : P[2],
       cambiaLogo: () => this.archivo(false, preparaLogo, (yo, l) => yo.setState({ hoja: { t: 'logo', ...l, usa: l.sin || l.original } })), conLogo: !!R.logo, quitaLogo: () => ponR({ logo: undefined }), descanso: luego('Aquí eliges las fechas en que no abres.'),
       boton: !rs ? 'Sin cambios por guardar' : rok ? 'Guardar cambios' : 'Falta el nombre o algún día abierto', botonFondo: rs && rok ? '#0E6B5C' : '#D6E3DD', botonTexto: rs && rok ? '#FFFFFF' : '#3F544E',
       guarda: () => { if (!rs || !rok) return; const antes = s.rest; this.guarda('Tu menú ya tiene los cambios.', () => ({ rest: R, R: null }), { txt: 'Datos del restaurante', rev: () => ({ rest: antes, R: null }) }); }
@@ -385,13 +387,13 @@ class Component extends DCLogic {
       dias: dias([s.pd], (d) => pon({ pd: d.find((x) => x !== s.pd) ?? s.pd })), h: String(s.ph), ponH: (e) => pon({ ph: Number(val(e)) }), abierto: abre(s.rest.t, s.pd, s.ph), cerrado: !abre(s.rest.t, s.pd, s.ph), si: pr.si.map(linea), final: pr.final.map(linea), hayFinal: pr.final.length > 0, hayOculto: pr.oculto.length > 0, oculto: lista(pr.oculto.map((m) => m.n)), nada: !pr.si.length, sueltas: sueltas.length ? (sueltas.length > 1 ? 'Estas secciones no están en ningún menú y nadie las ve: ' : 'Esta sección no está en ningún menú y nadie la ve: ') + lista(sueltas) + '.' : '', haySueltas: sueltas.length > 0 };
 
     const nav = [['inicio', 'Inicio', 'M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z'], ['menu', 'Tu menú', 'M5 4h14v16H5zM9 9h6M9 13h6M9 17h3'], ['semana', 'Tu semana', 'M5 20v-7M12 20V5M19 20v-10'], ['restaurante', 'Restaurante', 'M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6']].map(([k, n, icono]) => { const on = s.pantalla === k || (k === 'inicio' && s.pantalla === 'hoy') || (k === 'menu' && ['editar', 'menus'].includes(s.pantalla)) || (k === 'restaurante' && s.pantalla === 'plantillas'); return { n, icono, actual: on ? 'page' : 'false', va: () => this.sale({ pantalla: k, aviso: null, edId: null, nuevo: false, masivo: null, q: '' }), fondo: on ? (WEB ? '#FFFFFF' : '#E7F0EC') : 'transparent', color: on ? '#0E6B5C' : '#3F544E' }; });
-    const es = (k) => s.pantalla === k, av = s.aviso, pocos = this.props.pocos ?? false, panel = WEB && es('menu') && !s.masivo && (s.edId !== null || !!s.nuevo);
+    const es = (k) => s.pantalla === k, av = s.aviso, pocos = !s.ejemplo, panel = WEB && es('menu') && !s.masivo && (s.edId !== null || !!s.nuevo);
     return {
-      enEntrada: es('entrada'), dentro: !es('entrada'), enInicio: es('inicio'), enMenu: es('menu'), enEditar: es('editar'), enSemana: es('semana'), enHoy: es('hoy'), enRest: es('restaurante'), enMenus: es('menus'), fechaHoy: mayus(SEMANA.find((x) => x[0] === HOY)[2]) + ' ' + fechaTxt(fechaMx()), enPlant: es('plantillas'), miMenu: MENU, plant, menus, conBarra: !es('entrada') && !es('editar') && !es('hoy') && !es('restaurante') || (es('restaurante') && !rs), restPie: rs,
-      logoG: fotoDe(s.rest.logo) || Pg[5], nombre: s.rest.n, estado: s.cerrado ? 'Hoy no abrimos' : abre(s.rest.t, HOY, AHORA) ? 'Abierto, cierra a las ' + hora(cierraA(s.rest.t, AHORA)) : 'Cerrado a esta hora', estadoBoton: s.cerrado ? 'Avisar que sí abrimos' : 'Avisar que hoy no abrimos', cierraHoy: () => (s.cerrado ? this.guarda('Tu menú ya dice que hoy abres.', () => ({ cerrado: false })) : pon({ hoja: { t: 'cierre' } })), siCierra: () => { this.cierra(); this.guarda('Tu menú ya dice que hoy no abren.', () => ({ cerrado: true }), { txt: 'Hoy no abrimos', rev: () => ({ cerrado: false }) }); },
-      agotados, sinAgotados: !agotados.length, hoy, faltaHoy: !s.hoyListo && !s.cerrado, hayHoy: !!s.hoyListo && !s.cerrado, cerrado: s.cerrado, lineas: s.hoyListo ? pizarra(s.hoyListo) : [], irHoy: () => this.sale({ pantalla: 'hoy', aviso: null }), irInicio: () => pon({ pantalla: 'inicio' }),
+      enEntrada: es('entrada'), dentro: !es('entrada'), enInicio: es('inicio'), enMenu: es('menu'), enEditar: es('editar'), enSemana: es('semana'), enHoy: es('hoy'), enRest: es('restaurante'), enMenus: es('menus'), fechaHoy: mayus(SEMANA.find((x) => x[0] === HOY)[2]) + ' ' + fechaTxt(fechaMx()), enPlant: es('plantillas'), miMenu: ligaMenu(s).slice(0, -1), plant, menus, conBarra: !es('entrada') && !es('editar') && !es('hoy') && !es('restaurante') || (es('restaurante') && !rs), restPie: rs,
+      logoG: fotoDe(s.rest.logo) || (s.ejemplo ? Pg[5] : ''), conLogoG: !!s.rest.logo || s.ejemplo, ejemplo: s.ejemplo, conOtros: OTROS, otros: () => this.sale({}) || (this.sucio(this.s()) ? null : location.assign('/')), porPublicar: !s.publicado, sinPlatillos: !L.length, yaPlatillos: L.length > 0, publica: () => this.guarda('Tu menú ya se puede ver.', () => ({ publicado: true }), { txt: 'Menú publicado', rev: () => ({ publicado: false }) }), sinCorrida: s.publicado && !s.conHoy && !s.cerrado, cuantos: L.length + (L.length === 1 ? ' platillo' : ' platillos'), nombre: s.rest.n, estado: s.cerrado ? 'Hoy no abrimos' : abre(s.rest.t, HOY, AHORA) ? 'Abierto, cierra a las ' + hora(cierraA(s.rest.t, AHORA)) : 'Cerrado a esta hora', estadoBoton: s.cerrado ? 'Avisar que sí abrimos' : 'Avisar que hoy no abrimos', cierraHoy: () => (s.cerrado ? this.guarda('Tu menú ya dice que hoy abres.', () => ({ cerrado: false })) : pon({ hoja: { t: 'cierre' } })), siCierra: () => { this.cierra(); this.guarda('Tu menú ya dice que hoy no abren.', () => ({ cerrado: true }), { txt: 'Hoy no abrimos', rev: () => ({ cerrado: false }) }); },
+      agotados, sinAgotados: !agotados.length, hoy, faltaHoy: s.publicado && s.conHoy && !s.hoyListo && !s.cerrado, hayHoy: s.publicado && s.conHoy && !!s.hoyListo && !s.cerrado, cerrado: s.cerrado && s.publicado, lineas: s.hoyListo ? pizarra(s.hoyListo) : [], irHoy: () => this.sale({ pantalla: 'hoy', aviso: null }), irInicio: () => pon({ pantalla: 'inicio' }),
       cambios: s.cambios.map((c) => ({ txt: c.txt, hora: c.hora, voz: 'Deshacer: ' + c.txt, f: () => this.revierte(c) })), hayCambios: s.cambios.length > 0,
-      q: s.q, busca: (e) => pon({ q: val(e) }), secciones, sinResultados: !secciones.length, filtroTxt: s.filtro || 'Secciones', filtroOn: !!s.filtro, abreFiltro: () => pon({ hoja: { t: 'secciones', para: 'menu' } }), vacioT: s.soloNo && !s.q.trim() ? 'No hay platillos agotados' : 'No encontramos ese platillo', vacioD: s.soloNo && !s.q.trim() ? 'Todo tu menú está disponible.' : 'Prueba con otra palabra o agrégalo como nuevo.', noTxt: 'Agotados (' + agotados.length + ')', no: { on: s.soloNo, ...pinta(s.soloNo) }, fi: pinta(!!s.filtro), alternaNo: () => pon({ soloNo: !s.soloNo, filtro: '' }),
+      q: s.q, busca: (e) => pon({ q: val(e) }), secciones, sinResultados: !secciones.length, filtroTxt: s.filtro || 'Secciones', filtroOn: !!s.filtro, abreFiltro: () => pon({ hoja: { t: 'secciones', para: 'menu' } }), vacioT: !L.length ? 'Tu menú está vacío' : s.soloNo && !s.q.trim() ? 'No hay platillos agotados' : 'No encontramos ese platillo', vacioD: !L.length ? 'Agrega tu primer platillo con su nombre y su precio.' : s.soloNo && !s.q.trim() ? 'Todo tu menú está disponible.' : 'Prueba con otra palabra o agrégalo como nuevo.', noTxt: 'Agotados (' + agotados.length + ')', no: { on: s.soloNo, ...pinta(s.soloNo) }, fi: pinta(!!s.filtro), alternaNo: () => pon({ soloNo: !s.soloNo, filtro: '' }),
       webSecciones: [['', 'Todo el menú'], ...s.secs.map((n) => [n, n])].map(([k, n]) => ({ n, c: k ? L.filter((p) => p.s === k).length : L.length, on: s.filtro === k && !s.soloNo, ...pinta(s.filtro === k && !s.soloNo), elige: () => pon({ filtro: k, soloNo: false }) })),
       normal: !s.masivo, masivo: !!s.masivo, abreMasivo: () => this.sale({ masivo: {}, edId: null, nuevo: false }), cierraMasivo: () => pon({ masivo: null }), guardaMasivo, masivoTxt: malos.length ? 'Hay un precio vacío' : cambiados.length ? cambiados.length + (cambiados.length > 1 ? ' precios por guardar' : ' precio por guardar') : 'Escribe los precios nuevos en la lista', mFondo: cambiados.length && !malos.length ? '#0E6B5C' : '#D6E3DD', mColor: cambiados.length && !malos.length ? '#FFFFFF' : '#3F544E',
       panel, irMenu: () => this.sale({ pantalla: 'menu', aviso: null, edId: null, q: '' }), irMenus: () => this.sale({ pantalla: 'menus', aviso: null, edId: null, nuevo: false, masivo: null }), hallados: s.q.trim() ? visibles.slice(0, 5) : [], nadaQ: !!s.q.trim() && !visibles.length, irSemana: () => this.sale({ pantalla: 'semana', aviso: null }), editaMole: () => { const m = L.find((p) => /^mole/i.test(p.n)); if (m) this.abre(m.id, { consejo: true }); else this.sale({ pantalla: 'menu' }); }, nuevo: () => this.abre(null), cierraPanel: () => this.sale({ edId: null, nuevo: false }),
@@ -404,6 +406,40 @@ class Component extends DCLogic {
 }
 
 return Component;
+}
+// Lista de restaurantes, altas y quién entra a cada uno
+const aSlug = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+class Restaurantes {
+  constructor(yo) { this.yo = yo; this.state = { hoja: null }; }
+  s() { return { pantalla: 'restaurantes', ...this.state }; }
+  sucio() { return false; }
+  setState(d) { this.state = { ...this.state, ...d }; pinta(); }
+  async manda(que, datos, sigue) {
+    if (this.state.hoja.espera) return;
+    const pon = (d) => this.state.hoja && this.setState({ hoja: { ...this.state.hoja, ...d } });
+    pon({ espera: true, error: '' });
+    try {
+      const x = await api(que, datos); if (!x.ok) return pon({ espera: false, error: x.motivo === 'sesion' ? 'Tu sesión terminó. Recarga la página para volver a entrar.' : (x.error || 'No se guardó. Inténtalo otra vez') + (x.error ? '.' : '') });
+      const y = await api('yo'); if (y.ok) this.yo = y; sigue(x);
+    } catch { pon({ espera: false, error: 'No se guardó. Revisa tu señal e inténtalo otra vez.' }); }
+  }
+  renderVals() {
+    const { yo } = this, h = this.state.hoja, l = yo.restaurantes, val = (e) => e.target.value, Z = (d) => this.setState({ hoja: { ...h, error: '', ...d } }), H = {};
+    if (h && h.t === 'alta') Object.assign(H, { titulo: 'Agregar un restaurante', alta: true, nombre: h.nombre, id: h.id, correo: h.correo, boton: h.espera ? 'Guardando…' : 'Agregar restaurante',
+      ponNombre: (e) => Z({ nombre: val(e), ...(h.propio ? {} : { id: aSlug(val(e)) }) }), ponId: (e) => Z({ id: val(e).toLowerCase().replace(/[^a-z0-9-]/g, ''), propio: true }), ponCorreo: (e) => Z({ correo: val(e) }),
+      listo: () => (!h.nombre.trim() ? Z({ error: 'Escribe el nombre del restaurante.' }) : this.manda('restaurantes', { nombre: h.nombre, id: h.id, correo: h.correo }, (x) => location.assign('/?r=' + x.id))) });
+    if (h && h.t === 'quien') {
+      const r = l.find((x) => x.id === h.id);
+      Object.assign(H, { titulo: 'Quién entra a ' + r.nombre, quien: true, vacio: !r.correos.length, correo: h.correo, ponCorreo: (e) => Z({ correo: val(e) }), boton: h.espera ? 'Guardando…' : 'Dar acceso',
+        correos: r.correos.map((correo) => ({ correo, voz: 'Quitar a ' + correo, quita: () => this.manda('accesos', { menu: r.id, correo, quita: true }, () => Z({ espera: false })) })),
+        listo: () => (!h.correo.trim() ? Z({ error: 'Escribe el correo.' }) : this.manda('accesos', { menu: r.id, correo: h.correo }, () => Z({ espera: false, correo: '' }))) });
+    }
+    if (h) H.error = h.error;
+    return { correo: yo.correo, admin: yo.admin, nada: !l.length && !yo.admin, hay: l.length > 0 || yo.admin, titulo: yo.admin ? 'Restaurantes' : '¿Cuál quieres abrir?', H, hayHoja: !!h,
+      ayuda: 'https://wa.me/522201435851?text=' + encodeURIComponent('Hola, Bien Visto. Quiero entrar al panel de mi menú con el correo ' + yo.correo + '.'),
+      filas: l.map((x) => ({ nombre: x.nombre, abre: '/?r=' + x.id, estado: x.ejemplo ? 'De ejemplo' : x.publicado ? 'Publicado' : 'Sin publicar', quienes: x.correos && x.correos.length ? 'Entra: ' + x.correos.join(', ') : x.ejemplo ? 'Solo entras tú' : 'Su dueño todavía no tiene acceso', accesos: () => this.setState({ hoja: { t: 'quien', id: x.id, correo: '' } }) })),
+      nuevo: () => this.setState({ hoja: { t: 'alta', nombre: '', id: '', correo: '' } }), cierra: () => this.setState({ hoja: null }), sale: () => location.assign('/cdn-cgi/access/logout') };
+  }
 }
 // Dibuja las plantillas de index.html con los datos de la lógica. Usa Preact para no perder el cursor al escribir.
 const { h, render } = preact;
@@ -445,13 +481,13 @@ function monta() {
   panel = new (ancha.matches ? Computadora : Celular)({});
   vista = document.getElementById(ancha.matches ? 'computadora' : 'celular').content;
   if (guardado) panel.state = { ...guardado, hoja: null, pantalla: ancha.matches && guardado.pantalla === 'editar' ? 'menu' : !ancha.matches && guardado.pantalla === 'menu' && (guardado.edId != null || guardado.nuevo) ? 'editar' : guardado.pantalla };
-  else { const p = location.hash.slice(1); panel.state = ['inicio', 'menu', 'menus', 'hoy', 'semana', 'restaurante', 'plantillas', 'entrada'].includes(p) ? { pantalla: p } : {}; }
+  else { const p = location.hash.slice(1); panel.state = ['inicio', 'menu', 'menus', 'hoy', 'semana', 'restaurante', 'plantillas'].includes(p) ? { pantalla: p } : {}; }
   if (panel.state.pantalla === undefined) delete panel.state.pantalla;
   render(null, document.getElementById('app'));
   pinta();
 }
 addEventListener('popstate', (e) => {
-  if (!panel) return;
+  if (!Celular) return;
   const s = panel.s();
   if (s.hoja) { history.pushState({ p: s.pantalla }, '', '#' + s.pantalla); panel.setState({ hoja: null }); return; }
   const va = (e.state && e.state.p) || 'inicio';
@@ -461,11 +497,18 @@ addEventListener('popstate', (e) => {
 });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel && panel.s().hoja) panel.setState({ hoja: null }); });
 addEventListener('beforeunload', (e) => { if (panel && panel.sucio(panel.s())) e.preventDefault(); });
-ancha.addEventListener('change', () => panel && monta());
+ancha.addEventListener('change', () => Celular && monta());
 const letrero = (txt, boton) => { const c = document.getElementById('app'), p = Object.assign(document.createElement('p'), { textContent: txt }); p.style.cssText = 'margin:0;padding:32px 24px 16px;font:600 19px/1.4 Figtree,sans-serif;color:#12302B'; c.replaceChildren(p); if (boton) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: boton, onclick: () => location.reload() }); b.style.cssText = 'margin:0 24px;min-height:52px;padding:0 24px;border:0;border-radius:12px;background:#0E6B5C;color:#fff;font:700 18px Figtree,sans-serif'; c.append(b); } };
 async function inicia() {
-  letrero('Abriendo tu menú…');
+  letrero('Abriendo…');
   try {
+    const yo = await api('yo'); if (!yo.ok) throw Object.assign(new Error(), { motivo: yo.motivo });
+    OTROS = yo.admin || yo.restaurantes.length > 1;
+    if (!elegido && !OTROS && yo.restaurantes.length) elegido = yo.restaurantes[0].id;
+    if (!elegido || !yo.restaurantes.some((x) => x.id === elegido)) {
+      if (elegido) { elegido = ''; history.replaceState(null, '', '/'); }
+      document.getElementById('app').replaceChildren(); vista = document.getElementById('restaurantes').content; panel = new Restaurantes(yo); anterior = 'restaurantes'; return pinta();
+    }
     const { ok, motivo, ...datos } = await api('menu'); if (!ok) throw Object.assign(new Error(), { motivo });
     document.getElementById('app').replaceChildren();
     Celular = crea(false, Base, datos); Computadora = crea(true, Base, datos);
@@ -475,7 +518,7 @@ async function inicia() {
 // Al volver a esta pestaña trae lo último, por si se cambió algo desde otro teléfono o computadora
 document.addEventListener('visibilitychange', async () => {
   const quieto = () => { const s = panel.s(); return !s.hoja && !s.masivo && !panel.sucio(s); };
-  if (document.hidden || !panel || !quieto()) return;
+  if (document.hidden || !Celular || !quieto()) return;
   try { const { ok, ...x } = await api('menu'); if (ok && x.version > panel.s().version && quieto()) panel.setState(x); } catch {}
 });
 inicia();

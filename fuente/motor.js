@@ -38,13 +38,13 @@ function monta() {
   panel = new (ancha.matches ? Computadora : Celular)({});
   vista = document.getElementById(ancha.matches ? 'computadora' : 'celular').content;
   if (guardado) panel.state = { ...guardado, hoja: null, pantalla: ancha.matches && guardado.pantalla === 'editar' ? 'menu' : !ancha.matches && guardado.pantalla === 'menu' && (guardado.edId != null || guardado.nuevo) ? 'editar' : guardado.pantalla };
-  else { const p = location.hash.slice(1); panel.state = ['inicio', 'menu', 'menus', 'hoy', 'semana', 'restaurante', 'plantillas', 'entrada'].includes(p) ? { pantalla: p } : {}; }
+  else { const p = location.hash.slice(1); panel.state = ['inicio', 'menu', 'menus', 'hoy', 'semana', 'restaurante', 'plantillas'].includes(p) ? { pantalla: p } : {}; }
   if (panel.state.pantalla === undefined) delete panel.state.pantalla;
   render(null, document.getElementById('app'));
   pinta();
 }
 addEventListener('popstate', (e) => {
-  if (!panel) return;
+  if (!Celular) return;
   const s = panel.s();
   if (s.hoja) { history.pushState({ p: s.pantalla }, '', '#' + s.pantalla); panel.setState({ hoja: null }); return; }
   const va = (e.state && e.state.p) || 'inicio';
@@ -54,11 +54,18 @@ addEventListener('popstate', (e) => {
 });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel && panel.s().hoja) panel.setState({ hoja: null }); });
 addEventListener('beforeunload', (e) => { if (panel && panel.sucio(panel.s())) e.preventDefault(); });
-ancha.addEventListener('change', () => panel && monta());
+ancha.addEventListener('change', () => Celular && monta());
 const letrero = (txt, boton) => { const c = document.getElementById('app'), p = Object.assign(document.createElement('p'), { textContent: txt }); p.style.cssText = 'margin:0;padding:32px 24px 16px;font:600 19px/1.4 Figtree,sans-serif;color:#12302B'; c.replaceChildren(p); if (boton) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: boton, onclick: () => location.reload() }); b.style.cssText = 'margin:0 24px;min-height:52px;padding:0 24px;border:0;border-radius:12px;background:#0E6B5C;color:#fff;font:700 18px Figtree,sans-serif'; c.append(b); } };
 async function inicia() {
-  letrero('Abriendo tu menú…');
+  letrero('Abriendo…');
   try {
+    const yo = await api('yo'); if (!yo.ok) throw Object.assign(new Error(), { motivo: yo.motivo });
+    OTROS = yo.admin || yo.restaurantes.length > 1;
+    if (!elegido && !OTROS && yo.restaurantes.length) elegido = yo.restaurantes[0].id;
+    if (!elegido || !yo.restaurantes.some((x) => x.id === elegido)) {
+      if (elegido) { elegido = ''; history.replaceState(null, '', '/'); }
+      document.getElementById('app').replaceChildren(); vista = document.getElementById('restaurantes').content; panel = new Restaurantes(yo); anterior = 'restaurantes'; return pinta();
+    }
     const { ok, motivo, ...datos } = await api('menu'); if (!ok) throw Object.assign(new Error(), { motivo });
     document.getElementById('app').replaceChildren();
     Celular = crea(false, Base, datos); Computadora = crea(true, Base, datos);
@@ -68,7 +75,7 @@ async function inicia() {
 // Al volver a esta pestaña trae lo último, por si se cambió algo desde otro teléfono o computadora
 document.addEventListener('visibilitychange', async () => {
   const quieto = () => { const s = panel.s(); return !s.hoja && !s.masivo && !panel.sucio(s); };
-  if (document.hidden || !panel || !quieto()) return;
+  if (document.hidden || !Celular || !quieto()) return;
   try { const { ok, ...x } = await api('menu'); if (ok && x.version > panel.s().version && quieto()) panel.setState(x); } catch {}
 });
 inicia();
