@@ -11,7 +11,14 @@ WEB=WEB.replace('<aside style="','<aside style="position:sticky;top:0;align-self
 assert '{{altoPx}}' not in CEL+WEB
 js=re.sub(r"altoPx: [^\n]*?\+ 'px', ","",js)
 app=im(js)
-app='function crea(WEB, DCLogic) {\n'+app+'\nreturn Component;\n}\n'+open(AQUI+'/motor.js').read()
+app="""// Habla con src/index.js. Sin sesión, Access responde con una redirección
+async function api(que, manda) {
+  const foto = manda instanceof Blob, r = await fetch('/api/' + que, { redirect: 'manual', ...(manda ? { method: foto ? 'POST' : 'PUT', body: foto ? manda : JSON.stringify(manda), headers: foto ? {} : { 'Content-Type': 'application/json' } } : {}) });
+  if (r.type === 'opaqueredirect' || r.status === 401) return { ok: false, motivo: 'sesion' };
+  return r.json();
+}
+function crea(WEB, DCLogic, DATOS) {
+"""+app+'\nreturn Component;\n}\n'+open(AQUI+'/motor.js').read()
 open(PUB+'app.js','w').write(app); v=hashlib.md5((app+CEL+WEB).encode()).hexdigest()[:8]
 open(PUB+'index.html','w').write(im(f'''<!doctype html>
 <html lang="es-MX">

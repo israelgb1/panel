@@ -1,10 +1,13 @@
 // Panel del dueño de restaurante: panel.bienvisto.com.mx
-// Por ahora es una vista de prueba: no guarda cambios. La entrada la protege Cloudflare Access.
+// La entrada la protege Cloudflare Access. Guarda y lee por el Worker bienvisto-menus, dueño de la base y las fotos.
 {
   "name": "bienvisto-panel",
+  "main": "src/index.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
   "preview_urls": false,
-  "assets": { "directory": "./public" },
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "services": [{ "binding": "MENUS", "service": "bienvisto-menus", "entrypoint": "Panel" }],
+  "observability": { "enabled": true },
   "routes": [{ "pattern": "panel.bienvisto.com.mx", "custom_domain": true }]
 }

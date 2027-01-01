@@ -23,8 +23,7 @@ class Base {
   constructor(props) { this.props = props; }
   setState(d) { this.state = { ...this.state, ...(typeof d === 'function' ? d(this.state) : d) }; pinta(); }
 }
-const Celular = crea(false, Base), Computadora = crea(true, Base);
-let panel, vista, anterior;
+let Celular, Computadora, panel, vista, anterior;
 function pinta() {
   render(nodos(vista, panel.renderVals()), document.getElementById('app'));
   const s = panel.s(), aqui = s.pantalla;
@@ -45,6 +44,7 @@ function monta() {
   pinta();
 }
 addEventListener('popstate', (e) => {
+  if (!panel) return;
   const s = panel.s();
   if (s.hoja) { history.pushState({ p: s.pantalla }, '', '#' + s.pantalla); panel.setState({ hoja: null }); return; }
   const va = (e.state && e.state.p) || 'inicio';
@@ -52,8 +52,23 @@ addEventListener('popstate', (e) => {
   anterior = va === 'editar' ? 'menu' : va;
   panel.setState({ pantalla: anterior, ed: null, R: null, edId: null, nuevo: false, masivo: null });
 });
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel.s().hoja) panel.setState({ hoja: null }); });
-addEventListener('beforeunload', (e) => { if (panel.sucio(panel.s())) e.preventDefault(); });
-ancha.addEventListener('change', monta);
-monta();
-history.replaceState({ p: anterior }, '');
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel && panel.s().hoja) panel.setState({ hoja: null }); });
+addEventListener('beforeunload', (e) => { if (panel && panel.sucio(panel.s())) e.preventDefault(); });
+ancha.addEventListener('change', () => panel && monta());
+const letrero = (txt, boton) => { const c = document.getElementById('app'), p = Object.assign(document.createElement('p'), { textContent: txt }); p.style.cssText = 'margin:0;padding:32px 24px 16px;font:600 19px/1.4 Figtree,sans-serif;color:#12302B'; c.replaceChildren(p); if (boton) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: boton, onclick: () => location.reload() }); b.style.cssText = 'margin:0 24px;min-height:52px;padding:0 24px;border:0;border-radius:12px;background:#0E6B5C;color:#fff;font:700 18px Figtree,sans-serif'; c.append(b); } };
+async function inicia() {
+  letrero('Abriendo tu menú…');
+  try {
+    const { ok, motivo, ...datos } = await api('menu'); if (!ok) throw Object.assign(new Error(), { motivo });
+    document.getElementById('app').replaceChildren();
+    Celular = crea(false, Base, datos); Computadora = crea(true, Base, datos);
+    monta(); history.replaceState({ p: anterior }, '');
+  } catch (e) { console.error(e); letrero(e.motivo === 'sesion' ? 'Tu sesión terminó. Vuelve a entrar con Google.' : 'No pudimos abrir tu menú. Revisa tu señal e inténtalo otra vez.', e.motivo === 'sesion' ? 'Volver a entrar' : 'Intentar otra vez'); }
+}
+// Al volver a esta pestaña trae lo último, por si se cambió algo desde otro teléfono o computadora
+document.addEventListener('visibilitychange', async () => {
+  const quieto = () => { const s = panel.s(); return !s.hoja && !s.masivo && !panel.sucio(s); };
+  if (document.hidden || !panel || !quieto()) return;
+  try { const { ok, ...x } = await api('menu'); if (ok && x.version > panel.s().version && quieto()) panel.setState(x); } catch {}
+});
+inicia();
