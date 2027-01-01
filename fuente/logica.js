@@ -15,11 +15,18 @@ const PALETAS = { mexicana: [
   ['mar', 'Mar', '#8CCBD0', '#10294F', '#10294F', '', '#0F3F6E', '#A9DBDD'],
   ['chile', 'Chile', '#F0663F', '#1F1712', '#1F1712', '', '#1F1712', '#F5B52E'],
   ['talavera', 'Talavera', '#BFD3F2', '#143A8C', '#143A8C', '', '#143A8C', '#EAF0FB']
+], autor: [
+  // clave, nombre y [papel, tinta] de Granos, Mazorca y A mano. Los mismos de src/plantillas.js en bienvisto-menus
+  ['maiz', 'Maíz', '#CFCBC4', '#231D20', '#231D20', '', ['#E2472F', '#120B0C'], ['#D9D5CF', '#1B1817']],
+  ['anil', 'Añil', '#CDD1D6', '#1C2440', '#1C2440', '', ['#2F4AA0', '#FFFFFF'], ['#DEDCD8', '#1D2A66']],
+  ['oxido', 'Óxido', '#DCCABC', '#3A1C14', '#3A1C14', '', ['#7D1B26', '#FFFFFF'], ['#E4DBD1', '#82200F']],
+  ['mostaza', 'Mostaza', '#E3CFA0', '#2A1F10', '#2A1F10', '', ['#F6B92F', '#201A1B'], ['#EFCB6B', '#1B1817']]
 ] };
 // Plantillas: la quinta casilla en true la vuelve elegible (cuando ya esté construida).
 const PLANTILLAS = [
   ['mexicana', 'Mexicana', 'Fondas y comida casera. Tiene tres aspectos: Mantel, Azulejo y Letrero.', ['#5B3A8C', '#FFC83D', 'Caprasimo, Georgia, serif', 'Mole de la abuela', '$168'], true, 'https://menu.bienvisto.com.mx/dona-jacaranda/plantilla-1/'],
   ['hacienda', 'Hacienda', 'Como etiqueta de tequila o cartel de imprenta. Dibuja tu nombre sola y trae dibujos para cocina tradicional, mariscos y tacos.', ['#DDA63A', '#2A140B', 'Texturina, Georgia, serif', 'Mole negro con pato', '$385'], true, 'https://menu.bienvisto.com.mx/casa-tepehuaje/plantilla-2/'],
+  ['autor', 'Autor', 'Para restaurantes formales y cocina contemporánea. Tiene tres aspectos: Granos, Mazorca y A mano.', ['#CFCBC4', '#231D20', 'Zilla Autor, Georgia, serif', 'Pesca del día', '$560'], true, 'https://menu.bienvisto.com.mx/xilote/plantilla-3/'],
   ['tacos', 'Taquería', 'Tacos, tortas y antojitos', ['#F2B705', '#1B1B1B', 'Bowlby One, sans-serif', 'Taco al pastor', '$24'], false, ''],
   ['mariscos', 'Mariscos', 'Cocteles, ceviches y pescados', ['#0B5C7A', '#FFE08A', 'Lilita One, sans-serif', 'Aguachile verde', '$185'], false, ''],
   ['italiana', 'Italiana', 'Pastas, pizzas y vinos', ['#7A1F1F', '#F6E7C8', 'Sansita, Georgia, serif', 'Lasaña de la casa', '$165'], false, ''],
@@ -27,7 +34,8 @@ const PLANTILLAS = [
 ];
 // Aspectos: mismos platillos, otra presentación. Se combinan con cualquier color y letra.
 const ASPECTOS = { mexicana: [['mantel', 'Mantel', 'Borde ondulado y flores'], ['azulejo', 'Azulejo', 'Todo en piezas de talavera'], ['letrero', 'Letrero', 'Pintado a mano, con sombra']],
-  hacienda: [['etiqueta', 'Etiqueta', 'Tu nombre dentro de un arco, como etiqueta de tequila'], ['cartel', 'Cartel', 'Una sola tinta y todo al centro, como cartel de imprenta']] };
+  hacienda: [['etiqueta', 'Etiqueta', 'Tu nombre dentro de un arco, como etiqueta de tequila'], ['cartel', 'Cartel', 'Una sola tinta y todo al centro, como cartel de imprenta']],
+  autor: [['granos', 'Granos', 'Un grano de maíz distinto para cada platillo'], ['mazorca', 'Mazorca', 'Papel recortado y colores planos'], ['mano', 'A mano', 'Todo escrito con pincel, en una sola tinta']] };
 // Juegos de dibujos de la plantilla Hacienda
 const DIBS = [['hacienda', 'Hacienda', 'Maguey y olla'], ['mariscos', 'Mariscos', 'Pez, olas y limón'], ['taqueria', 'Taquería', 'Nopal y trompo']];
 // El menú dibuja la portada con el nombre, los colores y la letra que se le pidan
@@ -108,7 +116,11 @@ const LETRAS = { mexicana: [
   ['cantera', 'Cantera', 'Alegreya, Georgia, serif', 'Alegreya Sans, sans-serif'],
   ['vaquera', 'Vaquera', 'Alegreya Sans, sans-serif', 'Alegreya Sans, sans-serif'],
   ['brocha', 'Brocha', 'Alegreya Sans, sans-serif', 'Alegreya Sans, sans-serif']
+], autor: [
+  // Cada aspecto trae su letra; aquí solo hace falta para la vista previa
+  ['propia', 'Propia', 'Zilla Autor, Georgia, serif', 'Host Autor, sans-serif']
 ] };
+const LETRA_AUTOR = { granos: ['Zilla Autor, Georgia, serif', 'Host Autor, sans-serif'], mazorca: ['Host Autor, sans-serif', 'Host Autor, sans-serif'], mano: ['Pincel Autor, cursive', 'Mynerve Autor, cursive'] };
 const mm = (id, n, modo, secs, r) => ({ id, n, modo, secs, r: r || [], f: ['', ''], on: true, fuera: 'final' });
 const MODELOS = { Desayuno: ['horario', LS, 8, 13], Comida: ['horario', LS, 13, 18], Cena: ['horario', LS, 19, 23], Permanente: ['siempre', LS, 8, 18] };
 const limpia = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -422,14 +434,14 @@ class Component extends DCLogic {
           { txt: 'Menú subido: ' + plu(nN + nC, 'platillo', 'platillos'), rev: (st) => { const lista = st.lista.filter((p) => !ids.has(p.id)).map(pone(0)), se = agr.filter((n) => !lista.some((p) => p.s === n)); return { lista, secs: st.secs.filter((n) => !se.includes(n)), menus: st.menus.map((m) => ({ ...m, secs: m.secs.filter((n) => !se.includes(n)) })) }; } });
       } };
 
-    const R = s.R || s.rest, ponR = (d) => pon({ R: { ...R, ...d } }), PS = PALETAS[R.pl], LS2 = LETRAS[R.pl], P = PS.find((x) => x[0] === R.pal), LT = LS2.find((x) => x[0] === R.letra), Pg = PALETAS[s.rest.pl].find((x) => x[0] === s.rest.pal), hac = R.pl === 'hacienda', ca = R.asp === 'cartel', HC = hac ? (ca ? [P[7], P[6]] : [P[2], P[3]]) : null, conEj = s.ejemplo && s.rest.pl === 'mexicana' && s.ruta.includes('jacaranda'), rs = !igual(R, s.rest), rok = R.n.trim() && SEMANA.some((x) => R.t[x[0]].length);
+    const R = s.R || s.rest, ponR = (d) => pon({ R: { ...R, ...d } }), PS = PALETAS[R.pl], LS2 = LETRAS[R.pl], P = PS.find((x) => x[0] === R.pal), LT0 = LS2.find((x) => x[0] === R.letra), au = R.pl === 'autor', LT = au ? [R.asp === 'mazorca' ? 'sobria' : 'propia', '', ...LETRA_AUTOR[R.asp]] : LT0, tonos = (x) => (au ? { granos: [x[2], x[3]], mazorca: x[6], mano: x[7] }[R.asp] : R.asp === 'cartel' ? [x[7], x[6]] : [x[2], x[3]]), Pg = PALETAS[s.rest.pl].find((x) => x[0] === s.rest.pal), hac = R.pl !== 'mexicana', ca = R.asp === 'cartel', HC = hac ? tonos(P) : null, conEj = s.ejemplo && s.rest.pl === 'mexicana' && s.ruta.includes('jacaranda'), rs = !igual(R, s.rest), rok = R.n.trim() && SEMANA.some((x) => R.t[x[0]].length);
     const rest = {
       ...R, ponN: (e) => ponR({ n: val(e) }), ponTel: (e) => ponR({ tel: val(e) }), ponDom: (e) => ponR({ dom: val(e) }),
       dias: SEMANA.map(([k, , n]) => ({ n: mayus(n), txt: mayus(turnosTxt(R.t[k])), color: R.t[k].length ? '#12302B' : '#4A5F59', voz: 'Cambiar horario del ' + n, abre: () => pon({ hoja: { t: 'dia', d: [k], ab: !!R.t[k].length, tt: R.t[k].length ? R.t[k] : [[8, 18]] } }) })),
       redes: R.redes.map((x, i) => { const mueve = (d) => () => { const a = [...R.redes], b = i + d; if (b < 0 || b >= a.length) return; [a[i], a[b]] = [a[b], a[i]]; ponR({ redes: a }); }; return { n: red(x.k)[1], txt: x.ver ? redTxt(x) : 'Oculto', icono: red(x.k)[5], voz: 'Editar ' + red(x.k)[1], sube: mueve(-1), baja: mueve(1), vozS: 'Subir ' + red(x.k)[1], vozB: 'Bajar ' + red(x.k)[1], cs: i ? '#0E6B5C' : '#C3D0CA', cb: i < R.redes.length - 1 ? '#0E6B5C' : '#C3D0CA', ps: !i, pb: i === R.redes.length - 1, abre: () => pon({ hoja: { t: 'red', i, ...x } }) }; }),
       redesVe: R.redes.filter((x) => x.ver).map((x) => ({ n: red(x.k)[1], icono: red(x.k)[5] })), hayRedes: R.redes.some((x) => x.ver), sinRedes: !R.redes.length, masRed: () => pon({ hoja: { t: 'red', i: -1, k: (REDES.find((x) => !R.redes.some((y) => y.k === x[0])) || REDES[0])[0], v: '', ver: true } }),
       ft: LT[2], fc: LT[3], fw: grosor(LT[0]), letras: LS2.map(([k, n, ft, fc]) => ({ n, dib: hac ? portadaDe({ ...R, letra: k, n: 'Mole' }, { solo: 'letra' }) : '', conDib: hac, sinDib: !hac, ft, fc, fw: grosor(k), on: R.letra === k, borde: R.letra === k ? '#0E6B5C' : '#CFDDD6', fondo: R.letra === k ? '#E7F0EC' : '#FFFFFF', elige: () => ponR({ letra: k }) })),
-      paletas: PS.map(([k, n, a, b, , , c2, c1]) => ({ n, a: hac && ca ? c1 : a, b: hac && ca ? c2 : b, ft: LT[2], fw: grosor(LT[0]), on: R.pal === k, borde: R.pal === k ? '#0E6B5C' : '#CFDDD6', fondo: R.pal === k ? '#E7F0EC' : '#FFFFFF', elige: () => ponR({ pal: k }) })), fondo: P[2], acento: P[3], sobre: P[4], hoja: P[3], tinta: (TINTAS[R.pal] || ['#12302B'])[0], sombra: (TINTAS[R.pal] || ['', ''])[1], mantel: R.asp === 'mantel', azulejo: R.asp === 'azulejo', letrero: R.asp === 'letrero', hac, portada: hac ? portadaDe(R) : '', hacLogo: hac && !!R.logo, etiqueta: R.asp === 'etiqueta', cartel: ca, dibujos: hac ? DIBS.map(([k, n, d]) => ({ n, d, src: portadaDe({ ...R, dib: k, logo: 0 }), on: R.dib === k, borde: R.dib === k ? '#0E6B5C' : '#CFDDD6', fondo: R.dib === k ? '#E7F0EC' : '#FFFFFF', elige: () => ponR({ dib: k }) })) : [], papel: HC ? HC[0] : '#FFFFFF', texto: HC ? HC[1] : TINTAS[R.pal][0], puntos: R.asp === 'letrero', pieF: HC ? HC[1] : P[2], pieC: HC ? HC[0] : P[4], vivo: enVivo(s, R), titSombra: R.asp === 'letrero' ? '2px 2px 0 ' + (R.pal === 'mamey' ? '#FFD9C7' : P[3]) : 'none', filaBorde: R.asp === 'azulejo' ? '3px solid color-mix(in srgb,' + P[2] + ' 26%,#fff)' : hac ? '2px solid ' + HC[1] : '0',
+      paletas: PS.map((x) => [x[0], x[1], ...tonos(x)]).map(([k, n, a, b]) => ({ n, a, b, ft: LT[2], fw: grosor(LT[0]), on: R.pal === k, borde: R.pal === k ? '#0E6B5C' : '#CFDDD6', fondo: R.pal === k ? '#E7F0EC' : '#FFFFFF', elige: () => ponR({ pal: k }) })), fondo: P[2], acento: P[3], sobre: P[4], hoja: P[3], tinta: (TINTAS[R.pal] || ['#12302B'])[0], sombra: (TINTAS[R.pal] || ['', ''])[1], mantel: R.asp === 'mantel', azulejo: R.asp === 'azulejo', letrero: R.asp === 'letrero', hac, portada: hac ? portadaDe(R) : '', hacLogo: hac && !au && !!R.logo, auLogo: au && !!R.logo, conDibs: R.pl === 'hacienda', conLetras: LS2.length > 1, etiqueta: R.asp === 'etiqueta', cartel: ca, dibujos: R.pl === 'hacienda' ? DIBS.map(([k, n, d]) => ({ n, d, src: portadaDe({ ...R, dib: k, logo: 0 }), on: R.dib === k, borde: R.dib === k ? '#0E6B5C' : '#CFDDD6', fondo: R.dib === k ? '#E7F0EC' : '#FFFFFF', elige: () => ponR({ dib: k }) })) : [], papel: HC ? HC[0] : '#FFFFFF', texto: HC ? HC[1] : TINTAS[R.pal][0], puntos: R.asp === 'letrero', pieF: HC ? HC[1] : P[2], pieC: HC ? HC[0] : P[4], vivo: enVivo(s, R), titSombra: R.asp === 'letrero' ? '2px 2px 0 ' + (R.pal === 'mamey' ? '#FFD9C7' : P[3]) : 'none', filaBorde: R.asp === 'azulejo' ? '3px solid color-mix(in srgb,' + P[2] + ' 26%,#fff)' : hac ? '2px solid ' + HC[1] : '0',
       aspectos: ASPECTOS[R.pl].map(([k, n, d]) => ({ n, d, mantel: k === 'mantel', azulejo: k === 'azulejo', letrero: k === 'letrero', hac, src: hac ? portadaDe({ ...R, asp: k, logo: 0 }) : '', on: R.asp === k, borde: R.asp === k ? '#0E6B5C' : '#CFDDD6', fondo: R.asp === k ? '#E7F0EC' : '#FFFFFF', elige: () => ponR({ asp: k }) })),
       logo: fotoDe(R.logo) || (conEj ? P[5] : ''), hayLogo: !!R.logo || conEj, sinLogo: !R.logo && !conEj && !hac, nombreDib: hac ? '' : DOMINIO + '/portada.svg?' + new URLSearchParams({ solo: 'nombre', nombre: R.n || 'Tu restaurante', aspecto: R.asp, letra: R.letra, c: (R.pal === 'mamey' ? '#A63A12' : P[2]).slice(1), s: (R.pal === 'mamey' ? '#FFD9C7' : P[3]).slice(1) }), conCabeza: !hac, quitaTxt: conEj ? 'Volver al de antes' : 'Quitar el logo', tit: HC ? HC[1] : R.pal === 'mamey' ? '#A63A12' : P[2],
       cambiaLogo: () => this.archivo(false, preparaLogo, (yo, l) => yo.setState({ hoja: { t: 'logo', ...l, usa: l.sin || l.original } })), conLogo: !!R.logo, quitaLogo: () => ponR({ logo: undefined }), descanso: luego('Aquí eliges las fechas en que no abres.'),

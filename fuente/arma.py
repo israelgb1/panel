@@ -34,6 +34,10 @@ open(PUB+'index.html','w').write(im(f'''<!doctype html>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 {re.search(r'<link rel="stylesheet" href="https://fonts[^>]+>',open(AQUI+'/plantillas.py').read())[0]}
 <style>
+@font-face{{font-family:'Host Autor';src:url(https://menu.bienvisto.com.mx/plantillas/autor/fuentes/host.woff2) format('woff2');font-weight:300 800;font-display:swap}}
+@font-face{{font-family:'Zilla Autor';src:url(https://menu.bienvisto.com.mx/plantillas/autor/fuentes/zilla.woff2) format('woff2');font-weight:300 400;font-display:swap}}
+@font-face{{font-family:'Pincel Autor';src:url(https://menu.bienvisto.com.mx/plantillas/autor/fuentes/pincel.woff2) format('woff2');font-weight:400;font-display:swap}}
+@font-face{{font-family:'Mynerve Autor';src:url(https://menu.bienvisto.com.mx/plantillas/autor/fuentes/mynerve.woff2) format('woff2');font-weight:400;font-display:swap}}
 html{{-webkit-text-size-adjust:100%}}body{{margin:0;background:#fff}}
 button,a,input,select,textarea{{touch-action:manipulation}}
 :focus-visible{{outline:3px solid #12302B;outline-offset:2px}}
