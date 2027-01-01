@@ -9,24 +9,35 @@ async function api(que, manda) {
 function crea(WEB, DCLogic, DATOS) {
 const F = { chilaquiles: 'img/chilaquiles-440.webp', mole: 'img/mole-440.webp', enchiladas: 'img/enchiladas-440.webp', pozole: 'img/pozole-440.webp', sopes: 'img/sopes-440.webp', molletes: 'img/molletes-440.webp', comida: 'img/comida-440.webp', jericalla: 'img/jericalla-440.webp', agua: 'img/agua-440.webp', jugo: 'img/jugo-440.webp', cafe: 'img/cafe-440.webp' };
 const DIBUJOS = { chilaquiles: 'Chilaquiles', mole: 'Mole', enchiladas: 'Enchiladas', pozole: 'Pozole', sopes: 'Sopes', molletes: 'Molletes', comida: 'Charola', jericalla: 'Jericalla', agua: 'Agua fresca', jugo: 'Jugo', cafe: 'Café' };
-const PALETAS = [
+// Cada plantilla trae sus colores, letras y aspectos; la primera de cada lista es la de fábrica
+const PALETAS = { mexicana: [
   ['jacaranda', 'Jacaranda', '#5B3A8C', '#FFC83D', '#FFFFFF', 'img/logo-jacaranda.svg'],
   ['jitomate', 'Jitomate', '#B0231D', '#FFB7A3', '#FFFFFF', 'img/logo-jitomate.svg'],
   ['nopal', 'Nopal', '#1D6B45', '#FFB3CB', '#FFFFFF', 'img/logo-nopal.svg'],
   ['anil', 'Añil', '#123F8C', '#FF9A3D', '#FFFFFF', 'img/logo-anil.svg'],
   ['mamey', 'Mamey', '#F4794B', '#3B120B', '#3B120B', 'img/logo-mamey.svg']
-];
+], hacienda: [
+  // clave, nombre, muro, «Menú», texto sobre el muro, logotipo de la muestra, guardapolvo, títulos, luz
+  ['ocre', 'Ocre', '#E8AC2C', '#74200F', '#2A150D', 'img/hacienda-ocre.svg', '#7F2618', '#8A2A1B', '#F7C860'],
+  ['grana', 'Grana', '#A3203E', '#FFD3C2', '#FFFFFF', 'img/hacienda-grana.svg', '#4E0E20', '#8E1B34', '#FFC9B5'],
+  ['agave', 'Agave', '#1F5F6B', '#F5C95B', '#FFFFFF', 'img/hacienda-agave.svg', '#0E343C', '#17505A', '#F5C95B'],
+  ['cal', 'Cal', '#DCE5F2', '#1C3F8E', '#14264F', 'img/hacienda-cal.svg', '#1C3F8E', '#1C3F8E', '#FFD27A'],
+  ['rosa', 'Rosa', '#EFA3B0', '#641A3F', '#3B1027', 'img/hacienda-rosa.svg', '#6B1F45', '#6B1F45', '#FFC3CE']
+] };
 // Plantillas: la quinta casilla en true la vuelve elegible (cuando ya esté construida).
 const PLANTILLAS = [
   ['mexicana', 'Mexicana', 'Fondas y comida casera. Tiene tres aspectos: Mantel, Azulejo y Letrero.', ['#5B3A8C', '#FFC83D', 'Caprasimo, Georgia, serif', 'Mole de la abuela', '$168'], true, 'https://menu.bienvisto.com.mx/dona-jacaranda/plantilla-1/'],
+  ['hacienda', 'Hacienda', 'Cocina tradicional, para comer sin prisa. Tiene tres aspectos: Portal, Carta y Noche.', ['#E8AC2C', '#74200F', 'Grenze Gotisch, Georgia, serif', 'Mole negro con pato', '$385'], true, 'https://menu.bienvisto.com.mx/casa-tepehuaje/plantilla-2/'],
   ['tacos', 'Taquería', 'Tacos, tortas y antojitos', ['#F2B705', '#1B1B1B', 'Bowlby One, sans-serif', 'Taco al pastor', '$24'], false, ''],
   ['mariscos', 'Mariscos', 'Cocteles, ceviches y pescados', ['#0B5C7A', '#FFE08A', 'Lilita One, sans-serif', 'Aguachile verde', '$185'], false, ''],
   ['italiana', 'Italiana', 'Pastas, pizzas y vinos', ['#7A1F1F', '#F6E7C8', 'Sansita, Georgia, serif', 'Lasaña de la casa', '$165'], false, ''],
   ['japonesa', 'Japonesa', 'Sushi, ramen y cocina asiática', ['#1F2430', '#FF8A6B', 'Bricolage Grotesque, sans-serif', 'Ramen de cerdo', '$170'], false, '']
 ];
-// Aspectos de la plantilla Mexicana: mismos platillos, otra presentación. Se combinan con cualquier color y letra.
-const ASPECTOS = [['mantel', 'Mantel', 'Borde ondulado y flores'], ['azulejo', 'Azulejo', 'Todo en piezas de talavera'], ['letrero', 'Letrero', 'Pintado a mano, con sombra']];
-const TINTAS = { jacaranda: ['#3E1F4B', '#2B1236'], jitomate: ['#4A0F0C', '#4A0F0C'], nopal: ['#123F2A', '#0B2E1E'], anil: ['#0D2552', '#081A3D'], mamey: ['#3B120B', '#FFD9C7'] };
+// Aspectos: mismos platillos, otra presentación. Se combinan con cualquier color y letra.
+const ASPECTOS = { mexicana: [['mantel', 'Mantel', 'Borde ondulado y flores'], ['azulejo', 'Azulejo', 'Todo en piezas de talavera'], ['letrero', 'Letrero', 'Pintado a mano, con sombra']],
+  hacienda: [['portal', 'Portal', 'El color es el muro; el plato, bajo un arco'], ['carta', 'Carta', 'Impresa en blanco, con puntos hasta el precio'], ['noche', 'Noche', 'Fondo oscuro, para no deslumbrar en la cena']] };
+const NOCHE = { ocre: '#1C100B', grana: '#1D060D', agave: '#07191D', cal: '#0A1430', rosa: '#1F0815' };
+const TINTAS = { jacaranda: ['#3E1F4B', '#2B1236'], jitomate: ['#4A0F0C', '#4A0F0C'], nopal: ['#123F2A', '#0B2E1E'], anil: ['#0D2552', '#081A3D'], mamey: ['#3B120B', '#FFD9C7'], ocre: ['#2A150D', ''], grana: ['#3A0A17', ''], agave: ['#0D2C33', ''], cal: ['#14264F', ''], rosa: ['#3B1027', ''] };
 const ligaMenu = (s) => DOMINIO + s.ruta + (s.publicado ? '?dueno=1&' : '?vista=' + s.vista + '&');
 const enVivo = (s, R) => ligaMenu(s) + 'aspecto=' + R.asp + '&letra=' + R.letra + '&paleta=' + R.pal;
 const wa = (txt) => 'https://wa.me/522201435851?text=' + encodeURIComponent(txt);
@@ -85,18 +96,24 @@ const REDES = [
   ['google', 'Reseñas en Google', 'El enlace de tus reseñas', 'g.page/r/...', '', 'M12 4l2.500 5.200 5.700.8-4.100 4 1 5.600-5.100-2.700-5.100 2.700 1-5.600-4.100-4 5.700-.8z'],
   ['web', 'Sitio web', 'La dirección de tu sitio', 'tufonda.com', '', 'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17']
 ];
-const grosor = (k) => (['casera', 'sobria'].includes(k) ? 700 : 400);
+const grosor = (k) => (['libro', 'sencilla'].includes(k) ? 800 : ['casera', 'sobria', 'gotica'].includes(k) ? 700 : 400);
 const red = (k) => REDES.find((x) => x[0] === k);
 const limpiaRed = (k, v) => { const s = v.trim().replace(/^https?:\/\/(www\.)?/i, '').replace(/\/+$/, ''); return red(k)[4] ? s.replace(/^(instagram|facebook|tiktok|youtube)\.com\/?/i, '').split('?')[0].replace(/^@+/, '') : s; };
 const redVale = (k, v) => { const s = limpiaRed(k, v); return red(k)[4] ? /^[\w.\-\/]+$/.test(s) : /^[^\s]+\.[^\s]{2,}$/.test(s); };
 const redTxt = (x) => (['instagram', 'tiktok', 'youtube'].includes(x.k) ? '@' : '') + x.v;
-const LETRAS = [
+const LETRAS = { mexicana: [
   ['redonda', 'Redonda', 'Caprasimo, Georgia, serif', 'Figtree, sans-serif'],
   ['rotulo', 'Rótulo', 'Bowlby One, sans-serif', 'Gabarito, sans-serif'],
   ['cartel', 'Cartel', 'Lilita One, sans-serif', 'Figtree, sans-serif'],
   ['casera', 'Casera', 'Sansita, Georgia, serif', 'Gabarito, sans-serif'],
   ['sobria', 'Sobria', 'Bricolage Grotesque, sans-serif', 'Bricolage Grotesque, sans-serif']
-];
+], hacienda: [
+  ['gotica', 'Gótica', 'Grenze Gotisch, Georgia, serif', 'Alegreya Sans, sans-serif'],
+  ['cantera', 'Cantera', 'Marcellus, Georgia, serif', 'Alegreya Sans, sans-serif'],
+  ['imprenta', 'Imprenta', 'Bevan, Rockwell, serif', 'Alegreya Sans, sans-serif'],
+  ['libro', 'Libro', 'Alegreya, Georgia, serif', 'Alegreya Sans, sans-serif'],
+  ['sencilla', 'Sencilla', 'Alegreya Sans, sans-serif', 'Alegreya Sans, sans-serif']
+] };
 const mm = (id, n, modo, secs, r) => ({ id, n, modo, secs, r: r || [], f: ['', ''], on: true, fuera: 'final' });
 const MODELOS = { Desayuno: ['horario', LS, 8, 13], Comida: ['horario', LS, 13, 18], Cena: ['horario', LS, 19, 23], Permanente: ['siempre', LS, 8, 18] };
 const limpia = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -137,7 +154,7 @@ const secDe2 = (n, lista) => { const r = (t) => limpia(t).replace(/e?s$/, ''); r
 const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const pinta = (on) => (on ? { fondo: '#0E6B5C', texto: '#FFFFFF', borde: '#0E6B5C' } : { fondo: '#FFFFFF', texto: '#12302B', borde: '#6B897E' });
 const pizarra = (y) => [...y.gs, 'Sopa de ' + y.sopa.toLowerCase(), 'Agua de ' + y.agua.toLowerCase()].map((n) => ({ n }));
-const abreEd = (p) => ({ n: p.n, d: p.d, s: p.s, f: p.f, t: p.t, g: p.g, h: p.h, pr: p.pr.map((x) => [x[0], String(x[1])]) });
+const abreEd = (p) => ({ n: p.n, d: p.d, s: p.s, f: p.f, t: p.t, g: p.g, h: p.h, pr: p.pr.map((x) => [x[0], p.px ? '' : String(x[1])]), px: p.px || '' });
 const VACIO = { n: '', d: '', s: '', f: '', t: [], g: [], h: null, pr: [['', '']] };
 const INI = {
   pantalla: 'inicio', q: '', filtro: '', soloNo: false, hoja: null, ed: null, edId: null, consejo: false, err: false, aviso: null, corte: 'franja', barra: null,
@@ -209,7 +226,7 @@ class Component extends DCLogic {
     const antes = p.pr, pr = p.pr.map((x, i) => [x[0], Number(v[i])]);
     const uno = v.length === 1;
     this.cierra();
-    this.guarda(uno ? p.n + ' ya cuesta ' + pesos(v[0]) + ' en tu menú.' : 'Los precios de ' + p.n + ' ya cambiaron.', this.cambia(p.id, { pr }), { txt: p.n + ': ' + (uno ? 'de ' + pesos(antes[0][1]) + ' a ' + pesos(v[0]) : 'precios nuevos'), rev: this.cambia(p.id, { pr: antes }) });
+    this.guarda(uno ? p.n + ' ya cuesta ' + pesos(v[0]) + ' en tu menú.' : 'Los precios de ' + p.n + ' ya cambiaron.', this.cambia(p.id, { pr, px: '' }), { txt: p.n + ': ' + (uno ? (p.px ? '' : 'de ' + pesos(antes[0][1]) + ' a ') + pesos(v[0]) : 'precios nuevos'), rev: this.cambia(p.id, { pr: antes, px: p.px }) });
   }
   renderVals() {
     [HOY, AHORA] = reloj();
@@ -217,7 +234,7 @@ class Component extends DCLogic {
     const luego = (txt) => () => this.avisa({ t: 'listo', txt }, 5000);
 
     const filas = L.map((p) => {
-      const precios = p.pr.map((x) => pesos(x[1])), sel = WEB && s.edId === p.id && s.pantalla === 'menu';
+      const precios = p.px ? ['Varía'] : p.pr.map((x) => pesos(x[1])), sel = WEB && s.edId === p.id && s.pantalla === 'menu';
       return {
         ...p, foto: fotoDe(p.f), precios: precios.map((txt) => ({ txt })), visible: !p.oculto, sel, fila: sel ? '#E7F0EC' : p.hay ? '#FFFFFF' : '#FFF8E8',
         campos: p.pr.map((x, i) => ({ rotulo: x[0], voz: 'Precio de ' + p.n + ' ' + x[0], valor: s.masivo ? s.masivo[p.id + '-' + i] ?? String(x[1]) : '', borde: s.masivo && num(s.masivo[p.id + '-' + i] ?? x[1]) !== String(x[1]) ? '#0E6B5C' : '#6B897E', fondo: s.masivo && num(s.masivo[p.id + '-' + i] ?? x[1]) !== String(x[1]) ? '#E7F0EC' : '#FFFFFF', pon: (e) => pon({ masivo: { ...s.masivo, [p.id + '-' + i]: num(val(e)) } }) })),
@@ -249,7 +266,7 @@ class Component extends DCLogic {
 
     const E = s.ed || this.origen(s), esNuevo = s.edId === null, sucio = !igual(E, this.origen(s));
     const pone = (d) => pon({ ed: { ...E, ...d } });
-    const faltan = { n: !E.n.trim(), pr: E.pr.some((x) => !Number(x[1])) || (E.pr.length > 1 && E.pr.some((x) => !x[0].trim())), s: !E.s };
+    const faltan = { n: !E.n.trim(), pr: (!(E.px && E.pr.length === 1) && E.pr.some((x) => !Number(x[1]))) || (E.pr.length > 1 && E.pr.some((x) => !x[0].trim())), s: !E.s };
     const conAlgo = sucio || esNuevo, ver = (k) => s.err && faltan[k];
     // Avisos escritos por el dueño: los que ya usa en otros platillos salen como opción.
     const propios = [...new Set([...L.flatMap((x) => x.t), ...s.propios, ...E.t])].filter((n) => !AVISOS.includes(n));
@@ -257,13 +274,13 @@ class Component extends DCLogic {
     const guardaEd = () => {
       if (!conAlgo) return;
       if (faltan.n || faltan.pr || faltan.s) return pon({ err: true });
-      const p = L.find((x) => x.id === s.edId), datos = { ...E, ot: undefined, t: conOtro(), n: E.n.trim(), d: E.d.trim(), pr: E.pr.map((x) => [x[0].trim(), Number(x[1])]) };
+      const p = L.find((x) => x.id === s.edId), datos = { ...E, ot: undefined, t: conOtro(), n: E.n.trim(), d: E.d.trim(), pr: E.pr.map((x) => [x[0].trim(), Number(x[1])]), px: E.pr.some((x) => Number(x[1])) ? '' : E.px };
       const fuera = { ed: null, otroAv: false, err: false, consejo: false, hoja: null, ...(WEB ? {} : { pantalla: 'menu' }) };
       const sigue = () => {
         this.cierra();
         const id = 'n-' + Date.now().toString(36);
         if (esNuevo) this.guarda(datos.n + ' ya está en tu menú.', (st) => ({ lista: [...st.lista, { ...datos, id, hay: true, solo: true, oculto: false }], ...fuera, edId: WEB ? id : null, nuevo: false }), { txt: datos.n + ': platillo nuevo', rev: (st) => ({ lista: st.lista.filter((x) => x.id !== id), edId: null }) });
-        else this.guarda(datos.n + ' ya cambió en tu menú.', (st) => ({ ...this.cambia(p.id, datos)(st), ...fuera }), { txt: datos.n + ': cambios en el platillo', rev: this.cambia(p.id, abreEd(p) && { n: p.n, d: p.d, s: p.s, f: p.f, t: p.t, g: p.g, h: p.h, pr: p.pr }) });
+        else this.guarda(datos.n + ' ya cambió en tu menú.', (st) => ({ ...this.cambia(p.id, datos)(st), ...fuera }), { txt: datos.n + ': cambios en el platillo', rev: this.cambia(p.id, abreEd(p) && { n: p.n, d: p.d, s: p.s, f: p.f, t: p.t, g: p.g, h: p.h, pr: p.pr, px: p.px }) });
       };
       const mal = p && p.pr.length === datos.pr.length ? datos.pr.filter((x, i) => raro(p.pr[i][1], x[1])) : [];
       if (mal.length) pon({ hoja: { t: 'raros', sigue, txt: p.n + ': de ' + p.pr.map((x) => pesos(x[1])).join(' y ') + ' a ' + datos.pr.map((x) => pesos(x[1])).join(' y ') + '.' } }); else sigue();
@@ -272,7 +289,7 @@ class Component extends DCLogic {
     const pEd = L.find((x) => x.id === s.edId);
     const ed = {
       titulo: esNuevo ? 'Platillo nuevo' : 'Editar platillo', n: E.n, d: E.d, s: E.s || 'Elige una sección', vistaN: E.n || 'Nombre del platillo', vistaD: E.d,
-      vistaPrecio: (E.pr.length > 1 ? 'desde ' : '') + pesos(E.pr[0][1] || 0), foto: fotoDe(E.f), tieneFoto: !!fotoDe(E.f), avisos: E.t.filter((t) => t !== 'Lo más pedido').map((t) => (t === 'Nuez' ? 'Contiene nuez' : t)).join(', '),
+      vistaPrecio: E.px && !Number(E.pr[0][1]) ? E.px : (E.pr.length > 1 ? 'desde ' : '') + pesos(E.pr[0][1] || 0), foto: fotoDe(E.f), tieneFoto: !!fotoDe(E.f), avisos: E.t.filter((t) => t !== 'Lo más pedido').map((t) => (t === 'Nuez' ? 'Contiene nuez' : t)).join(', '),
       fotoBoton: fotoDe(E.f) ? 'Cambiar imagen' : 'Agregar imagen', ponN: (e) => pone({ n: val(e) }), ponD: (e) => pone({ d: val(e) }),
       cuenta: E.d.length > 70 ? 'Lleva ' + E.d.length + ' letras. Es mejor no pasar de 70.' : E.d.length + ' de 70 letras', cuentaColor: E.d.length > 70 ? '#8A5A00' : '#4A5F59',
       consejo: s.consejo, errN: ver('n'), errP: ver('pr'), errS: ver('s'), bordeN: ver('n') ? '#B3261E' : '#6B897E', bordeP: ver('pr') ? '#B3261E' : '#6B897E', bordeS: ver('s') ? '#B3261E' : '#6B897E',
@@ -295,7 +312,7 @@ class Component extends DCLogic {
     if (t === 'precio') {
       const p = L.find((x) => x.id === h.id), ponV = (i, v) => pon({ hoja: { ...h, seguro: false, v: h.v.map((x, j) => (j === i ? num(v) : x)) } });
       const hayV = h.v.every((v) => Number(v) > 0), listo = hayV && h.v.some((v, i) => Number(v) !== p.pr[i][1]), mal = h.v.some((v, i) => raro(p.pr[i][1], Number(v)));
-      Object.assign(H, { n: p.n, antes: 'Ahora cuesta ' + p.pr.map((x) => pesos(x[1])).join(' y '), pide: !h.seguro, seguro: !!h.seguro, nuevoTxt: h.v.map(pesos).join(' y '), antesTxt: p.pr.map((x) => pesos(x[1])).join(' y '),
+      Object.assign(H, { n: p.n, antes: p.px ? 'Ahora dice «' + p.px + '»' : 'Ahora cuesta ' + p.pr.map((x) => pesos(x[1])).join(' y '), pide: !h.seguro, seguro: !!h.seguro, nuevoTxt: h.v.map(pesos).join(' y '), antesTxt: p.pr.map((x) => pesos(x[1])).join(' y '),
         fondo: listo ? '#0E6B5C' : '#E7F0EC', color: listo ? '#FFFFFF' : '#3F544E', boton: !listo ? 'Escribe el precio nuevo' : h.v.length > 1 ? 'Guardar precios' : 'Guardar ' + pesos(h.v[0]),
         guarda: () => { if (listo) mal ? pon({ hoja: { ...h, seguro: true } }) : this.guardaPrecio(p, h.v); }, si: () => this.guardaPrecio(p, h.v), corrige: () => pon({ hoja: { ...h, seguro: false } }),
         precios: h.v.map((valor, i) => { const r = p.pr[i][0] || 'Precio nuevo'; return { valor, rotulo: r, pon: (e) => ponV(i, val(e)), menos: () => ponV(i, Math.max(0, Number(valor) - 5)), mas: () => ponV(i, Number(valor) + 5), menosVoz: r + ', bajar 5 pesos', masVoz: r + ', subir 5 pesos' }; }) });
@@ -372,7 +389,7 @@ class Component extends DCLogic {
       guarda: () => { if (!Y.gs.length) return; const antes = s.hoyListo; this.guarda('Lo de hoy ya está en tu menú.', () => ({ hoyListo: { ...Y }, pantalla: 'inicio' }), { txt: 'Comida del día: lo de hoy', rev: () => ({ hoyListo: antes }) }); }
     };
 
-    const ej = s.ejemplo && !s.reales, W = s.sem, veces = (n) => n + (n === 1 ? ' vez' : ' veces'), porF = s.corte === 'franja';
+    const demo = s.ejemplo && s.ruta.includes('jacaranda'), ej = demo && !s.reales, W = s.sem, veces = (n) => n + (n === 1 ? ' vez' : ' veces'), porF = s.corte === 'franja';
     const diaC = (d) => SEMANA.find((x) => x[0] === new Date(d + 'T12:00:00Z').getUTCDay())[2], deF = (a, b) => { const h = W.horas.slice(a, b), m = Math.max(...h); return m ? ' La hora con más movimiento es de ' + hora(a + h.indexOf(m)) + ' a ' + hora(a + h.indexOf(m) + 1) + '.' : ''; };
     const FR = ej || !W ? FRANJAS : [['Mañana', W.franjas[0], 'Antes de las 12.' + deF(0, 12)], ['Comida', W.franjas[1], 'De 12 a 4 pm.' + deF(12, 16)], ['Noche', W.franjas[2], 'Desde las 4 pm.' + deF(16, 24)]];
     const DS = ej || !W ? DIAS : W.dias.map(([d, n], i) => [i === 6 ? 'Hoy' : mayus(diaC(d).slice(0, 3)), n, i === 6 ? 'Hoy' : 'El ' + diaC(d)]);
@@ -382,7 +399,7 @@ class Component extends DCLogic {
     const nomP = (id) => L.find((p) => p.id === id), ti = (ej ? TOP.map(([n, a, b]) => ({ n, a, b })) : (W ? W.platillos : []).filter((x) => nomP(x.id) && x.a).sort((a, b) => b.a - a.a).slice(0, 5).map((x) => ({ n: nomP(x.id).n, a: x.a, b: x.l }))), tm = Math.max(1, ...ti.map((x) => Math.max(x.a, x.b)));
     const META = 100, cj = ej || !W || W.visitas < META ? null : W.platillos.filter((x) => nomP(x.id) && x.a >= 20 && x.l / x.a < 0.15).sort((a, b) => b.a - a.a)[0], cp = cj && nomP(cj.id);
     const dif = W && W.antes !== null ? W.visitas - W.antes : null, nh = (W ? W.platillos : []).filter((x) => x.n && nomP(x.id)).sort((a, b) => b.n - a.n).slice(0, 3);
-    const sem = { ej, real: !ej && !!W, nada: !ej && !!W && !W.visitas, hay: ej || (!!W && W.visitas > 0), carga: !ej && !W, otra: s.ejemplo, otraTxt: ej ? 'Ver los datos reales' : 'Ver el ejemplo', cambia: () => pon({ reales: !s.reales, barra: null }), nota: ej ? 'Datos de ejemplo, para que veas cómo se usa.' : 'Los últimos 7 días, con hoy incluido.',
+    const sem = { ej, real: !ej && !!W, nada: !ej && !!W && !W.visitas, hay: ej || (!!W && W.visitas > 0), carga: !ej && !W, otra: demo, otraTxt: ej ? 'Ver los datos reales' : 'Ver el ejemplo', cambia: () => pon({ reales: !s.reales, barra: null }), nota: ej ? 'Datos de ejemplo, para que veas cómo se usa.' : 'Los últimos 7 días, con hoy incluido.',
       titulo: 'Abrieron tu menú ' + veces(ej ? 312 : W ? W.visitas : 0), cmp: ej ? '41 más que la semana pasada' : dif === null ? (W && W.desde ? 'Empezamos a contar el ' + fechaTxt(W.desde) + '.' : '') : dif ? Math.abs(dif) + (dif > 0 ? ' más' : ' menos') + ' que los 7 días anteriores' : 'Igual que los 7 días anteriores',
       conConsejo: ej || !!cj, cT: ej ? 'Muchos abren el mole y pocos lo agregan' : cj ? 'Muchos abren «' + cp.n + '» y pocos lo agregan' : '', cF: ej ? F.mole : cj ? fotoDe(cp.f) : '', conF: ej || !!(cj && fotoDe(cp.f)), cA: ej ? 64 : cj ? cj.a : 0, cB: ej ? 6 : cj ? cj.l : 0, cW: ej ? '9.4%' : cj ? Math.max(1, (cj.l / cj.a) * 100) + '%' : '0%', edita: () => { const m = ej ? L.find((p) => /^mole/i.test(p.n)) : cp; if (m) this.abre(m.id, { consejo: true }); else this.sale({ pantalla: 'menu' }); },
       pronto: !ej && !!W && W.visitas > 0 && W.visitas < META, pTxt: W ? 'Llevas ' + W.visitas + ' de ' + META + ' visitas esta semana. Con ' + META + ' ya te decimos qué platillos llaman la atención y cuáles conviene explicar mejor.' : '', pW: W ? Math.min(100, W.visitas) + '%' : '0%',
@@ -410,16 +427,16 @@ class Component extends DCLogic {
           { txt: 'Menú subido: ' + plu(nN + nC, 'platillo', 'platillos'), rev: (st) => { const lista = st.lista.filter((p) => !ids.has(p.id)).map(pone(0)), se = agr.filter((n) => !lista.some((p) => p.s === n)); return { lista, secs: st.secs.filter((n) => !se.includes(n)), menus: st.menus.map((m) => ({ ...m, secs: m.secs.filter((n) => !se.includes(n)) })) }; } });
       } };
 
-    const R = s.R || s.rest, ponR = (d) => pon({ R: { ...R, ...d } }), P = PALETAS.find((x) => x[0] === R.pal), LT = LETRAS.find((x) => x[0] === R.letra), Pg = PALETAS.find((x) => x[0] === s.rest.pal), rs = !igual(R, s.rest), rok = R.n.trim() && SEMANA.some((x) => R.t[x[0]].length);
+    const R = s.R || s.rest, ponR = (d) => pon({ R: { ...R, ...d } }), PS = PALETAS[R.pl], LS2 = LETRAS[R.pl], P = PS.find((x) => x[0] === R.pal), LT = LS2.find((x) => x[0] === R.letra), Pg = PALETAS[s.rest.pl].find((x) => x[0] === s.rest.pal), hac = R.pl === 'hacienda', noc = R.asp === 'noche', conEj = s.ejemplo && s.ruta.includes(s.rest.pl === 'hacienda' ? 'tepehuaje' : 'jacaranda'), rs = !igual(R, s.rest), rok = R.n.trim() && SEMANA.some((x) => R.t[x[0]].length);
     const rest = {
       ...R, ponN: (e) => ponR({ n: val(e) }), ponTel: (e) => ponR({ tel: val(e) }), ponDom: (e) => ponR({ dom: val(e) }),
       dias: SEMANA.map(([k, , n]) => ({ n: mayus(n), txt: mayus(turnosTxt(R.t[k])), color: R.t[k].length ? '#12302B' : '#4A5F59', voz: 'Cambiar horario del ' + n, abre: () => pon({ hoja: { t: 'dia', d: [k], ab: !!R.t[k].length, tt: R.t[k].length ? R.t[k] : [[8, 18]] } }) })),
       redes: R.redes.map((x, i) => { const mueve = (d) => () => { const a = [...R.redes], b = i + d; if (b < 0 || b >= a.length) return; [a[i], a[b]] = [a[b], a[i]]; ponR({ redes: a }); }; return { n: red(x.k)[1], txt: x.ver ? redTxt(x) : 'Oculto', icono: red(x.k)[5], voz: 'Editar ' + red(x.k)[1], sube: mueve(-1), baja: mueve(1), vozS: 'Subir ' + red(x.k)[1], vozB: 'Bajar ' + red(x.k)[1], cs: i ? '#0E6B5C' : '#C3D0CA', cb: i < R.redes.length - 1 ? '#0E6B5C' : '#C3D0CA', ps: !i, pb: i === R.redes.length - 1, abre: () => pon({ hoja: { t: 'red', i, ...x } }) }; }),
       redesVe: R.redes.filter((x) => x.ver).map((x) => ({ n: red(x.k)[1], icono: red(x.k)[5] })), hayRedes: R.redes.some((x) => x.ver), sinRedes: !R.redes.length, masRed: () => pon({ hoja: { t: 'red', i: -1, k: (REDES.find((x) => !R.redes.some((y) => y.k === x[0])) || REDES[0])[0], v: '', ver: true } }),
-      ft: LT[2], fc: LT[3], fw: grosor(LT[0]), letras: LETRAS.map(([k, n, ft, fc]) => ({ n, ft, fc, fw: grosor(k), on: R.letra === k, borde: R.letra === k ? '#0E6B5C' : '#CFDDD6', fondo: R.letra === k ? '#E7F0EC' : '#FFFFFF', elige: () => ponR({ letra: k }) })),
-      paletas: PALETAS.map(([k, n, a, b]) => ({ n, a, b, ft: LT[2], fw: grosor(LT[0]), on: R.pal === k, borde: R.pal === k ? '#0E6B5C' : '#CFDDD6', fondo: R.pal === k ? '#E7F0EC' : '#FFFFFF', elige: () => ponR({ pal: k }) })), fondo: P[2], acento: P[3], sobre: P[4], hoja: P[3], tinta: TINTAS[R.pal][0], sombra: TINTAS[R.pal][1], mantel: R.asp === 'mantel', azulejo: R.asp === 'azulejo', letrero: R.asp === 'letrero', vivo: enVivo(s, R), titSombra: R.asp === 'letrero' ? '2px 2px 0 ' + (R.pal === 'mamey' ? '#FFD9C7' : P[3]) : 'none', filaBorde: R.asp === 'azulejo' ? '3px solid color-mix(in srgb,' + P[2] + ' 26%,#fff)' : '0',
-      aspectos: ASPECTOS.map(([k, n, d]) => ({ n, d, mantel: k === 'mantel', azulejo: k === 'azulejo', letrero: k === 'letrero', on: R.asp === k, borde: R.asp === k ? '#0E6B5C' : '#CFDDD6', fondo: R.asp === k ? '#E7F0EC' : '#FFFFFF', elige: () => ponR({ asp: k }) })),
-      logo: fotoDe(R.logo) || (s.ejemplo ? P[5] : ''), hayLogo: !!R.logo || s.ejemplo, sinLogo: !R.logo && !s.ejemplo, quitaTxt: s.ejemplo ? 'Volver al de antes' : 'Quitar el logo', tit: R.pal === 'mamey' ? '#A63A12' : P[2],
+      ft: LT[2], fc: LT[3], fw: grosor(LT[0]), letras: LS2.map(([k, n, ft, fc]) => ({ n, ft, fc, fw: grosor(k), on: R.letra === k, borde: R.letra === k ? '#0E6B5C' : '#CFDDD6', fondo: R.letra === k ? '#E7F0EC' : '#FFFFFF', elige: () => ponR({ letra: k }) })),
+      paletas: PS.map(([k, n, a, b]) => ({ n, a, b, ft: LT[2], fw: grosor(LT[0]), on: R.pal === k, borde: R.pal === k ? '#0E6B5C' : '#CFDDD6', fondo: R.pal === k ? '#E7F0EC' : '#FFFFFF', elige: () => ponR({ pal: k }) })), fondo: P[2], acento: P[3], sobre: P[4], hoja: P[3], tinta: TINTAS[R.pal][0], sombra: TINTAS[R.pal][1], mantel: R.asp === 'mantel', azulejo: R.asp === 'azulejo', letrero: R.asp === 'letrero', portal: R.asp === 'portal', carta: R.asp === 'carta', noche: noc, puntos: R.asp === 'letrero' || R.asp === 'carta', papel: noc ? NOCHE[R.pal] : '#FFFFFF', texto: noc ? '#F7EFE8' : TINTAS[R.pal][0], logoFiltro: noc && !R.logo ? 'brightness(0) invert(1)' : 'none', guarda2: P[6] || P[2], titulo: P[7] || P[2], luz: P[8] || P[3], noct: NOCHE[R.pal] || '#000000', pieF: P[6] || P[2], pieC: hac ? '#FFFFFF' : P[4], vivo: enVivo(s, R), titSombra: R.asp === 'letrero' ? '2px 2px 0 ' + (R.pal === 'mamey' ? '#FFD9C7' : P[3]) : 'none', filaBorde: R.asp === 'azulejo' ? '3px solid color-mix(in srgb,' + P[2] + ' 26%,#fff)' : hac ? '2px solid ' + (noc ? P[8] : P[7]) : '0',
+      aspectos: ASPECTOS[R.pl].map(([k, n, d]) => ({ n, d, mantel: k === 'mantel', azulejo: k === 'azulejo', letrero: k === 'letrero', portal: k === 'portal', carta: k === 'carta', noche: k === 'noche', on: R.asp === k, borde: R.asp === k ? '#0E6B5C' : '#CFDDD6', fondo: R.asp === k ? '#E7F0EC' : '#FFFFFF', elige: () => ponR({ asp: k }) })),
+      logo: fotoDe(R.logo) || (conEj ? P[5] : ''), hayLogo: !!R.logo || conEj, sinLogo: !R.logo && !conEj, quitaTxt: conEj ? 'Volver al de antes' : 'Quitar el logo', tit: noc ? P[8] : P[7] || (R.pal === 'mamey' ? '#A63A12' : P[2]),
       cambiaLogo: () => this.archivo(false, preparaLogo, (yo, l) => yo.setState({ hoja: { t: 'logo', ...l, usa: l.sin || l.original } })), conLogo: !!R.logo, quitaLogo: () => ponR({ logo: undefined }), descanso: luego('Aquí eliges las fechas en que no abres.'),
       boton: !rs ? 'Sin cambios por guardar' : rok ? 'Guardar cambios' : 'Falta el nombre o algún día abierto', botonFondo: rs && rok ? '#0E6B5C' : '#D6E3DD', botonTexto: rs && rok ? '#FFFFFF' : '#3F544E',
       guarda: () => { if (!rs || !rok) return; const antes = s.rest; this.guarda('Tu menú ya tiene los cambios.', () => ({ rest: R, R: null }), { txt: 'Datos del restaurante', rev: () => ({ rest: antes, R: null }) }); }
@@ -427,11 +444,11 @@ class Component extends DCLogic {
 
     const usa = PLANTILLAS.find((x) => x[0] === s.rest.pl);
     const plant = {
-      usa: usa[1], conAsp: usa[0] === 'mexicana', ir: () => this.sale({ pantalla: 'plantillas', aviso: null }), vuelve: () => pon({ pantalla: 'restaurante', aviso: null }),
+      usa: usa[1], conAsp: !!ASPECTOS[usa[0]], ir: () => this.sale({ pantalla: 'plantillas', aviso: null }), vuelve: () => pon({ pantalla: 'restaurante', aviso: null }),
       medida: wa('Hola, Bien Visto. Quiero una plantilla a la medida para el menú de ' + s.rest.n + '.'),
       filas: PLANTILLAS.map(([k, n, d, [fondo, acento, ft, plato, precio], lista, ej]) => ({ n, d, fondo, acento, ft, plato, precio, actual: k === s.rest.pl, otra: lista && k !== s.rest.pl, falta: !lista, conEj: !!ej, ej, borde: k === s.rest.pl ? '#0E6B5C' : '#CFDDD6',
         wa: wa('Hola, Bien Visto. Me interesa la plantilla ' + n + ' para el menú de ' + s.rest.n + '. ¿Cuándo estará lista?'), voz: 'Me interesa la plantilla ' + n + ', por WhatsApp',
-        elige: () => { const antes = s.rest.pl; this.guarda('Tu menú ya usa la plantilla ' + n + '.', (st) => ({ rest: { ...st.rest, pl: k } }), { txt: 'Plantilla: ' + n, rev: (st) => ({ rest: { ...st.rest, pl: antes } }) }); } }))
+        elige: () => { const { pl, pal, letra, asp } = s.rest, antes = { pl, pal, letra, asp }; this.guarda('Tu menú ya usa la plantilla ' + n + '.', (st) => ({ R: null, rest: { ...st.rest, pl: k, pal: PALETAS[k][0][0], letra: LETRAS[k][0][0], asp: ASPECTOS[k][0][0] } }), { txt: 'Plantilla: ' + n, rev: (st) => ({ rest: { ...st.rest, ...antes } }) }); } }))
     };
 
     const mUi = (m) => { const on = seVe(m, HOY, AHORA), c = choque(m, s.rest.t); return { n: m.n, cuando: cuandoTxt(m), secs: lista(m.secs), on, no: !on, manual: m.modo === 'manual', prende: m.on ? 'Apagar' : 'Encender', alterna: () => this.guarda('El menú ' + m.n + (m.on ? ' ya no se ve.' : ' ya se ve.'), (st) => ({ menus: st.menus.map((y) => (y.id === m.id ? { ...y, on: !m.on } : y)) }), { txt: 'Menú ' + m.n + (m.on ? ': apagado' : ': encendido'), rev: (st) => ({ menus: st.menus.map((y) => (y.id === m.id ? { ...y, on: m.on } : y)) }) }), alerta: c, conAlerta: !!c, abre: () => pon({ hoja: { t: 'menu', id: m.id, m } }) }; };
@@ -446,7 +463,7 @@ class Component extends DCLogic {
     const es = (k) => s.pantalla === k, av = s.aviso, panel = WEB && es('menu') && !s.masivo && (s.edId !== null || !!s.nuevo);
     return {
       enEntrada: es('entrada'), dentro: !es('entrada'), enInicio: es('inicio'), enMenu: es('menu'), enEditar: es('editar'), enSemana: es('semana'), enHoy: es('hoy'), enRest: es('restaurante'), enMenus: es('menus'), fechaHoy: mayus(SEMANA.find((x) => x[0] === HOY)[2]) + ' ' + fechaTxt(fechaMx()), enPlant: es('plantillas'), miMenu: ligaMenu(s).slice(0, -1), plant, menus, conBarra: !es('entrada') && !es('editar') && !es('hoy') && !es('restaurante') && !(es('subir') && subir.revisa) || (es('restaurante') && !rs), restPie: rs,
-      logoG: fotoDe(s.rest.logo) || (s.ejemplo ? Pg[5] : ''), conLogoG: !!s.rest.logo || s.ejemplo, ejemplo: s.ejemplo, conOtros: OTROS, otros: () => this.sale({}) || (this.sucio(this.s()) ? null : location.assign('/')), porPublicar: !s.publicado, sinPlatillos: !L.length, yaPlatillos: L.length > 0, publica: () => this.guarda('Tu menú ya se puede ver.', () => ({ publicado: true }), { txt: 'Menú publicado', rev: () => ({ publicado: false }) }), sinCorrida: s.publicado && !s.conHoy && !s.cerrado, cuantos: L.length + (L.length === 1 ? ' platillo' : ' platillos'), nombre: s.rest.n, estado: s.cerrado ? 'Hoy no abrimos' : abre(s.rest.t, HOY, AHORA) ? 'Abierto, cierra a las ' + hora(cierraA(s.rest.t, AHORA)) : 'Cerrado a esta hora', estadoBoton: s.cerrado ? 'Avisar que sí abrimos' : 'Avisar que hoy no abrimos', cierraHoy: () => (s.cerrado ? this.guarda('Tu menú ya dice que hoy abres.', () => ({ cerrado: false })) : pon({ hoja: { t: 'cierre' } })), siCierra: () => { this.cierra(); this.guarda('Tu menú ya dice que hoy no abren.', () => ({ cerrado: true }), { txt: 'Hoy no abrimos', rev: () => ({ cerrado: false }) }); },
+      logoG: fotoDe(s.rest.logo) || (conEj ? Pg[5] : ''), conLogoG: !!s.rest.logo || conEj, ejemplo: s.ejemplo, conOtros: OTROS, otros: () => this.sale({}) || (this.sucio(this.s()) ? null : location.assign('/')), porPublicar: !s.publicado, sinPlatillos: !L.length, yaPlatillos: L.length > 0, publica: () => this.guarda('Tu menú ya se puede ver.', () => ({ publicado: true }), { txt: 'Menú publicado', rev: () => ({ publicado: false }) }), sinCorrida: s.publicado && !s.conHoy && !s.cerrado, cuantos: L.length + (L.length === 1 ? ' platillo' : ' platillos'), nombre: s.rest.n, estado: s.cerrado ? 'Hoy no abrimos' : abre(s.rest.t, HOY, AHORA) ? 'Abierto, cierra a las ' + hora(cierraA(s.rest.t, AHORA)) : 'Cerrado a esta hora', estadoBoton: s.cerrado ? 'Avisar que sí abrimos' : 'Avisar que hoy no abrimos', cierraHoy: () => (s.cerrado ? this.guarda('Tu menú ya dice que hoy abres.', () => ({ cerrado: false })) : pon({ hoja: { t: 'cierre' } })), siCierra: () => { this.cierra(); this.guarda('Tu menú ya dice que hoy no abren.', () => ({ cerrado: true }), { txt: 'Hoy no abrimos', rev: () => ({ cerrado: false }) }); },
       agotados, sinAgotados: !agotados.length, hoy, faltaHoy: s.publicado && s.conHoy && !s.hoyListo && !s.cerrado, hayHoy: s.publicado && s.conHoy && !!s.hoyListo && !s.cerrado, cerrado: s.cerrado && s.publicado, lineas: s.hoyListo ? pizarra(s.hoyListo) : [], irHoy: () => this.sale({ pantalla: 'hoy', aviso: null }), irInicio: () => pon({ pantalla: 'inicio' }),
       cambios: s.cambios.map((c) => ({ txt: c.txt, hora: c.hora, voz: 'Deshacer: ' + c.txt, f: () => this.revierte(c) })), hayCambios: s.cambios.length > 0,
       q: s.q, busca: (e) => pon({ q: val(e) }), secciones, sinResultados: !secciones.length, filtroTxt: s.filtro || 'Secciones', filtroOn: !!s.filtro, abreFiltro: () => pon({ hoja: { t: 'secciones', para: 'menu' } }), vacioT: !L.length ? 'Tu menú está vacío' : s.soloNo && !s.q.trim() ? 'No hay platillos agotados' : 'No encontramos ese platillo', vacioD: !L.length ? 'Agrega tu primer platillo con su nombre y su precio.' : s.soloNo && !s.q.trim() ? 'Todo tu menú está disponible.' : 'Prueba con otra palabra o agrégalo como nuevo.', noTxt: 'Agotados (' + agotados.length + ')', no: { on: s.soloNo, ...pinta(s.soloNo) }, fi: pinta(!!s.filtro), alternaNo: () => pon({ soloNo: !s.soloNo, filtro: '' }),
