@@ -10,12 +10,17 @@ const PALETAS = [
 ];
 // Plantillas: la quinta casilla en true la vuelve elegible (cuando ya esté construida).
 const PLANTILLAS = [
-  ['mexicana', 'Mexicana', 'Fondas y comida casera', ['#5B3A8C', '#FFC83D', 'Caprasimo, Georgia, serif', 'Mole de la abuela', '$168'], true, 'https://menu.bienvisto.com.mx/dona-jacaranda/plantilla-1/'],
+  ['mexicana', 'Mexicana', 'Fondas y comida casera. Tiene tres aspectos: Mantel, Azulejo y Letrero.', ['#5B3A8C', '#FFC83D', 'Caprasimo, Georgia, serif', 'Mole de la abuela', '$168'], true, 'https://menu.bienvisto.com.mx/dona-jacaranda/plantilla-1/'],
   ['tacos', 'Taquería', 'Tacos, tortas y antojitos', ['#F2B705', '#1B1B1B', 'Bowlby One, sans-serif', 'Taco al pastor', '$24'], false, ''],
   ['mariscos', 'Mariscos', 'Cocteles, ceviches y pescados', ['#0B5C7A', '#FFE08A', 'Lilita One, sans-serif', 'Aguachile verde', '$185'], false, ''],
   ['italiana', 'Italiana', 'Pastas, pizzas y vinos', ['#7A1F1F', '#F6E7C8', 'Sansita, Georgia, serif', 'Lasaña de la casa', '$165'], false, ''],
   ['japonesa', 'Japonesa', 'Sushi, ramen y cocina asiática', ['#1F2430', '#FF8A6B', 'Bricolage Grotesque, sans-serif', 'Ramen de cerdo', '$170'], false, '']
 ];
+// Aspectos de la plantilla Mexicana: mismos platillos, otra presentación. Se combinan con cualquier color y letra.
+const ASPECTOS = [['mantel', 'Mantel', 'Borde ondulado y flores'], ['azulejo', 'Azulejo', 'Todo en piezas de talavera'], ['letrero', 'Letrero', 'Pintado a mano, con sombra']];
+const TINTAS = { jacaranda: ['#3E1F4B', '#2B1236'], jitomate: ['#4A0F0C', '#4A0F0C'], nopal: ['#123F2A', '#0B2E1E'], anil: ['#0D2552', '#081A3D'], mamey: ['#3B120B', '#FFD9C7'] };
+const MENU = 'https://menu.bienvisto.com.mx/dona-jacaranda/plantilla-1/';
+const enVivo = (R) => MENU + '?aspecto=' + R.asp + '&letra=' + R.letra + '&paleta=' + R.pal;
 const wa = (txt) => 'https://wa.me/522201435851?text=' + encodeURIComponent(txt);
 const fotoDe = (f) => F[f] || (/^blob:/.test(f || '') ? f : '');
 // Archivos: se abren y se preparan en el propio teléfono o computadora; todavía no se mandan a ningún servidor.
@@ -85,7 +90,7 @@ const TOP = [['Chilaquiles de la casa', 88, 37], ['Mole de la abuela', 64, 6], [
 const SEMANA = [[1, 'L', 'lunes'], [2, 'M', 'martes'], [3, 'M', 'miércoles'], [4, 'J', 'jueves'], [5, 'V', 'viernes'], [6, 'S', 'sábado'], [0, 'D', 'domingo']];
 const GUISADOS = ['Bistec en pasilla', 'Picadillo', 'Tinga de pollo', 'Chicharrón en salsa verde', 'Tortitas de papa', 'Costilla en adobo'];
 const SOPAS = ['Fideo', 'Verduras', 'Lentejas', 'Tortilla'], AGUAS = ['Jamaica', 'Horchata', 'Limón con chía', 'Tamarindo'];
-const REST = { n: 'Fonda Doña Jacaranda', tel: '33 0000 0000', dom: 'Calle de Ejemplo 123, Guadalajara', pal: 'jacaranda', letra: 'redonda', pl: 'mexicana', redes: [{ k: 'instagram', v: 'donajacaranda.ejemplo', ver: true }, { k: 'facebook', v: 'donajacaranda.ejemplo', ver: true }, { k: 'web', v: 'donajacaranda.example', ver: true }], t: { 0: [], 1: [[8, 18]], 2: [[8, 18]], 3: [[8, 18]], 4: [[8, 18]], 5: [[8, 22]], 6: [[8, 22]] } };
+const REST = { n: 'Fonda Doña Jacaranda', tel: '33 0000 0000', dom: 'Calle de Ejemplo 123, Guadalajara', pal: 'jacaranda', letra: 'redonda', pl: 'mexicana', asp: 'mantel', redes: [{ k: 'instagram', v: 'donajacaranda.ejemplo', ver: true }, { k: 'facebook', v: 'donajacaranda.ejemplo', ver: true }, { k: 'web', v: 'donajacaranda.example', ver: true }], t: { 0: [], 1: [[8, 18]], 2: [[8, 18]], 3: [[8, 18]], 4: [[8, 18]], 5: [[8, 22]], 6: [[8, 22]] } };
 const HOY = 5, AHORA = 13.5;
 const REDES = [
   ['instagram', 'Instagram', 'Tu usuario', '@tufonda', 'https://www.instagram.com/', 'M7 6h2l1.5-2h3L15 6h2a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3zM12 9a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z'],
@@ -376,7 +381,9 @@ class Component extends DCLogic {
       redes: R.redes.map((x, i) => { const mueve = (d) => () => { const a = [...R.redes], b = i + d; if (b < 0 || b >= a.length) return; [a[i], a[b]] = [a[b], a[i]]; ponR({ redes: a }); }; return { n: red(x.k)[1], txt: x.ver ? redTxt(x) : 'Oculto', icono: red(x.k)[5], voz: 'Editar ' + red(x.k)[1], sube: mueve(-1), baja: mueve(1), vozS: 'Subir ' + red(x.k)[1], vozB: 'Bajar ' + red(x.k)[1], cs: i ? '#0E6B5C' : '#C3D0CA', cb: i < R.redes.length - 1 ? '#0E6B5C' : '#C3D0CA', ps: !i, pb: i === R.redes.length - 1, abre: () => pon({ hoja: { t: 'red', i, ...x } }) }; }),
       redesVe: R.redes.filter((x) => x.ver).map((x) => ({ n: red(x.k)[1], icono: red(x.k)[5] })), hayRedes: R.redes.some((x) => x.ver), sinRedes: !R.redes.length, masRed: () => pon({ hoja: { t: 'red', i: -1, k: (REDES.find((x) => !R.redes.some((y) => y.k === x[0])) || REDES[0])[0], v: '', ver: true } }),
       ft: LT[2], fc: LT[3], fw: grosor(LT[0]), letras: LETRAS.map(([k, n, ft, fc]) => ({ n, ft, fc, fw: grosor(k), on: R.letra === k, borde: R.letra === k ? '#0E6B5C' : '#CFDDD6', fondo: R.letra === k ? '#E7F0EC' : '#FFFFFF', elige: () => ponR({ letra: k }) })),
-      paletas: PALETAS.map(([k, n, a, b]) => ({ n, a, b, ft: LT[2], fw: grosor(LT[0]), on: R.pal === k, borde: R.pal === k ? '#0E6B5C' : '#CFDDD6', fondo: R.pal === k ? '#E7F0EC' : '#FFFFFF', elige: () => ponR({ pal: k }) })), fondo: P[2], acento: P[3], sobre: P[4], logo: R.logo || P[5], tit: R.pal === 'mamey' ? '#A63A12' : P[2],
+      paletas: PALETAS.map(([k, n, a, b]) => ({ n, a, b, ft: LT[2], fw: grosor(LT[0]), on: R.pal === k, borde: R.pal === k ? '#0E6B5C' : '#CFDDD6', fondo: R.pal === k ? '#E7F0EC' : '#FFFFFF', elige: () => ponR({ pal: k }) })), fondo: P[2], acento: P[3], sobre: P[4], hoja: P[3], tinta: TINTAS[R.pal][0], sombra: TINTAS[R.pal][1], mantel: R.asp === 'mantel', azulejo: R.asp === 'azulejo', letrero: R.asp === 'letrero', vivo: enVivo(R), titSombra: R.asp === 'letrero' ? '2px 2px 0 ' + (R.pal === 'mamey' ? '#FFD9C7' : P[3]) : 'none', filaBorde: R.asp === 'azulejo' ? '3px solid color-mix(in srgb,' + P[2] + ' 26%,#fff)' : '0',
+      aspectos: ASPECTOS.map(([k, n, d]) => ({ n, d, mantel: k === 'mantel', azulejo: k === 'azulejo', letrero: k === 'letrero', on: R.asp === k, borde: R.asp === k ? '#0E6B5C' : '#CFDDD6', fondo: R.asp === k ? '#E7F0EC' : '#FFFFFF', elige: () => ponR({ asp: k }) })),
+      logo: R.logo || P[5], tit: R.pal === 'mamey' ? '#A63A12' : P[2],
       cambiaLogo: () => this.archivo(false, preparaLogo, (yo, l) => yo.setState({ hoja: { t: 'logo', ...l, usa: l.sin || l.original } })), conLogo: !!R.logo, quitaLogo: () => ponR({ logo: undefined }), descanso: luego('Aquí eliges las fechas en que no abres.'),
       boton: !rs ? 'Sin cambios por guardar' : rok ? 'Guardar cambios' : 'Falta el nombre o algún día abierto', botonFondo: rs && rok ? '#0E6B5C' : '#D6E3DD', botonTexto: rs && rok ? '#FFFFFF' : '#3F544E',
       guarda: () => { if (!rs || !rok) return; const antes = s.rest; this.guarda('Tu menú ya tiene los cambios.', () => ({ rest: R, R: null }), { txt: 'Datos del restaurante', rev: () => ({ rest: antes, R: null }) }); }
@@ -384,7 +391,7 @@ class Component extends DCLogic {
 
     const usa = PLANTILLAS.find((x) => x[0] === s.rest.pl);
     const plant = {
-      usa: usa[1], ir: () => this.sale({ pantalla: 'plantillas', aviso: null }), vuelve: () => pon({ pantalla: 'restaurante', aviso: null }),
+      usa: usa[1], conAsp: usa[0] === 'mexicana', ir: () => this.sale({ pantalla: 'plantillas', aviso: null }), vuelve: () => pon({ pantalla: 'restaurante', aviso: null }),
       medida: wa('Hola, Bien Visto. Quiero una plantilla a la medida para el menú de ' + s.rest.n + '.'),
       filas: PLANTILLAS.map(([k, n, d, [fondo, acento, ft, plato, precio], lista, ej]) => ({ n, d, fondo, acento, ft, plato, precio, actual: k === s.rest.pl, otra: lista && k !== s.rest.pl, falta: !lista, conEj: !!ej, ej, borde: k === s.rest.pl ? '#0E6B5C' : '#CFDDD6',
         wa: wa('Hola, Bien Visto. Me interesa la plantilla ' + n + ' para el menú de ' + s.rest.n + '. ¿Cuándo estará lista?'), voz: 'Me interesa la plantilla ' + n + ', por WhatsApp',
@@ -402,7 +409,7 @@ class Component extends DCLogic {
     const nav = [['inicio', 'Inicio', 'M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z'], ['menu', 'Tu menú', 'M5 4h14v16H5zM9 9h6M9 13h6M9 17h3'], ['semana', 'Tu semana', 'M5 20v-7M12 20V5M19 20v-10'], ['restaurante', 'Restaurante', 'M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6']].map(([k, n, icono]) => { const on = s.pantalla === k || (k === 'inicio' && s.pantalla === 'hoy') || (k === 'menu' && ['editar', 'menus'].includes(s.pantalla)) || (k === 'restaurante' && s.pantalla === 'plantillas'); return { n, icono, actual: on ? 'page' : 'false', va: () => this.sale({ pantalla: k, aviso: null, edId: null, nuevo: false, masivo: null, q: '' }), fondo: on ? (WEB ? '#FFFFFF' : '#E7F0EC') : 'transparent', color: on ? '#0E6B5C' : '#3F544E' }; });
     const es = (k) => s.pantalla === k, av = s.aviso, pocos = this.props.pocos ?? false, panel = WEB && es('menu') && !s.masivo && (s.edId !== null || !!s.nuevo);
     return {
-      enEntrada: es('entrada'), dentro: !es('entrada'), enInicio: es('inicio'), enMenu: es('menu'), enEditar: es('editar'), enSemana: es('semana'), enHoy: es('hoy'), enRest: es('restaurante'), enMenus: es('menus'), enPlant: es('plantillas'), plant, menus, conBarra: !es('entrada') && !es('editar') && !es('hoy') && !es('restaurante') || (es('restaurante') && !rs), restPie: rs,
+      enEntrada: es('entrada'), dentro: !es('entrada'), enInicio: es('inicio'), enMenu: es('menu'), enEditar: es('editar'), enSemana: es('semana'), enHoy: es('hoy'), enRest: es('restaurante'), enMenus: es('menus'), enPlant: es('plantillas'), miMenu: enVivo(s.rest), plant, menus, conBarra: !es('entrada') && !es('editar') && !es('hoy') && !es('restaurante') || (es('restaurante') && !rs), restPie: rs,
       logoG: s.rest.logo || Pg[5], nombre: s.rest.n, estado: s.cerrado ? 'Hoy no abrimos' : abre(s.rest.t, HOY, AHORA) ? 'Abierto, cierra a las ' + hora(s.rest.t[HOY].find((x) => AHORA < x[1])[1]) : 'Cerrado a esta hora', estadoBoton: s.cerrado ? 'Sí abrimos hoy' : 'Hoy no abrimos', cierraHoy: () => (s.cerrado ? this.guarda('Tu menú ya dice que hoy abres.', () => ({ cerrado: false })) : pon({ hoja: { t: 'cierre' } })), siCierra: () => { this.cierra(); this.guarda('Tu menú ya dice que hoy no abren.', () => ({ cerrado: true }), { txt: 'Hoy no abrimos', rev: () => ({ cerrado: false }) }); },
       agotados, sinAgotados: !agotados.length, hoy, faltaHoy: !s.hoyListo && !s.cerrado, hayHoy: !!s.hoyListo && !s.cerrado, cerrado: s.cerrado, lineas: s.hoyListo ? pizarra(s.hoyListo) : [], irHoy: () => this.sale({ pantalla: 'hoy', aviso: null }), irInicio: () => pon({ pantalla: 'inicio' }),
       cambios: s.cambios.map((c) => ({ txt: c.txt, hora: c.hora, voz: 'Deshacer: ' + c.txt, f: () => this.revierte(c) })), hayCambios: s.cambios.length > 0,
