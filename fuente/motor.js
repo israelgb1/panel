@@ -39,7 +39,7 @@ function monta() {
   panel = new (ancha.matches ? Computadora : Celular)({});
   vista = document.getElementById(ancha.matches ? 'computadora' : 'celular').content;
   if (guardado) panel.state = { ...guardado, hoja: null, pantalla: ancha.matches && guardado.pantalla === 'editar' ? 'menu' : !ancha.matches && guardado.pantalla === 'menu' && (guardado.edId != null || guardado.nuevo) ? 'editar' : guardado.pantalla };
-  else { const p = location.hash.slice(1); panel.state = ['inicio', 'menu', 'menus', 'hoy', 'semana', 'restaurante', 'entrada'].includes(p) ? { pantalla: p } : {}; }
+  else { const p = location.hash.slice(1); panel.state = ['inicio', 'menu', 'menus', 'hoy', 'semana', 'restaurante', 'plantillas', 'entrada'].includes(p) ? { pantalla: p } : {}; }
   if (panel.state.pantalla === undefined) delete panel.state.pantalla;
   render(null, document.getElementById('app'));
   pinta();
