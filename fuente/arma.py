@@ -44,6 +44,7 @@ open(PUB+'index.html','w').write(im(f'''<!doctype html>
 @font-face{{font-family:'Plana Autor';src:url(https://menu.bienvisto.com.mx/plantillas/autor/fuentes/plana.woff2) format('woff2');font-weight:300 700;font-display:swap}}
 @font-face{{font-family:'Carrizo Autor';src:url(https://menu.bienvisto.com.mx/plantillas/autor/fuentes/carrizo.woff2) format('woff2');font-weight:300 700;font-display:swap}}
 @font-face{{font-family:'Seca Autor';src:url(https://menu.bienvisto.com.mx/plantillas/autor/fuentes/seca.woff2) format('woff2');font-weight:300 700;font-display:swap}}
+@font-face{{font-family:'Familjen Italiana';src:url(https://menu.bienvisto.com.mx/plantillas/italiana/fuentes/familjen.woff2) format('woff2');font-weight:400 700;font-display:swap}}
 @font-face{{font-family:'Mynerve Autor';src:url(https://menu.bienvisto.com.mx/plantillas/autor/fuentes/mynerve.woff2) format('woff2');font-weight:400;font-display:swap}}
 html{{-webkit-text-size-adjust:100%}}body{{margin:0;background:#fff}}
 button,a,input,select,textarea{{touch-action:manipulation}}
