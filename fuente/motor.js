@@ -38,7 +38,7 @@ function monta() {
   panel = new (ancha.matches ? Computadora : Celular)({});
   vista = document.getElementById(ancha.matches ? 'computadora' : 'celular').content;
   if (guardado) panel.state = { ...guardado, hoja: null, pantalla: ancha.matches && guardado.pantalla === 'editar' ? 'menu' : !ancha.matches && guardado.pantalla === 'menu' && (guardado.edId != null || guardado.nuevo) ? 'editar' : guardado.pantalla };
-  else { const p = location.hash.slice(1); panel.state = ['inicio', 'menu', 'menus', 'hoy', 'semana', 'restaurante', 'plantillas'].includes(p) ? { pantalla: p } : {}; }
+  else { const p = location.hash.slice(1); panel.state = ['inicio', 'menu', 'menus', 'hoy', 'semana', 'restaurante', 'plantillas', 'subir'].includes(p) ? { pantalla: p } : {}; }
   if (panel.state.pantalla === undefined) delete panel.state.pantalla;
   render(null, document.getElementById('app'));
   pinta();
@@ -56,6 +56,7 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel && panel.s(
 addEventListener('beforeunload', (e) => { if (panel && panel.sucio(panel.s())) e.preventDefault(); });
 ancha.addEventListener('change', () => Celular && monta());
 const letrero = (txt, boton) => { const c = document.getElementById('app'), p = Object.assign(document.createElement('p'), { textContent: txt }); p.style.cssText = 'margin:0;padding:32px 24px 16px;font:600 19px/1.4 Figtree,sans-serif;color:#12302B'; c.replaceChildren(p); if (boton) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: boton, onclick: () => location.reload() }); b.style.cssText = 'margin:0 24px;min-height:52px;padding:0 24px;border:0;border-radius:12px;background:#0E6B5C;color:#fff;font:700 18px Figtree,sans-serif'; c.append(b); } };
+async function semana() { try { const x = await api('semana'); if (x.ok) panel.setState({ sem: x.sem }); } catch {} }
 async function inicia() {
   letrero('Abriendo…');
   try {
@@ -69,13 +70,14 @@ async function inicia() {
     const { ok, motivo, ...datos } = await api('menu'); if (!ok) throw Object.assign(new Error(), { motivo });
     document.getElementById('app').replaceChildren();
     Celular = crea(false, Base, datos); Computadora = crea(true, Base, datos);
-    monta(); history.replaceState({ p: anterior }, '');
+    monta(); history.replaceState({ p: anterior }, ''); semana();
   } catch (e) { console.error(e); letrero(e.motivo === 'sesion' ? 'Tu sesión terminó. Vuelve a entrar con Google.' : 'No pudimos abrir tu menú. Revisa tu señal e inténtalo otra vez.', e.motivo === 'sesion' ? 'Volver a entrar' : 'Intentar otra vez'); }
 }
 // Al volver a esta pestaña trae lo último, por si se cambió algo desde otro teléfono o computadora
 document.addEventListener('visibilitychange', async () => {
   const quieto = () => { const s = panel.s(); return !s.hoja && !s.masivo && !panel.sucio(s); };
   if (document.hidden || !Celular || !quieto()) return;
+  semana();
   try { const { ok, ...x } = await api('menu'); if (ok && x.version > panel.s().version && quieto()) panel.setState(x); } catch {}
 });
 inicia();

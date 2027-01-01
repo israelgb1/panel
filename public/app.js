@@ -27,7 +27,7 @@ const PLANTILLAS = [
 // Aspectos de la plantilla Mexicana: mismos platillos, otra presentación. Se combinan con cualquier color y letra.
 const ASPECTOS = [['mantel', 'Mantel', 'Borde ondulado y flores'], ['azulejo', 'Azulejo', 'Todo en piezas de talavera'], ['letrero', 'Letrero', 'Pintado a mano, con sombra']];
 const TINTAS = { jacaranda: ['#3E1F4B', '#2B1236'], jitomate: ['#4A0F0C', '#4A0F0C'], nopal: ['#123F2A', '#0B2E1E'], anil: ['#0D2552', '#081A3D'], mamey: ['#3B120B', '#FFD9C7'] };
-const ligaMenu = (s) => DOMINIO + s.ruta + (s.publicado ? '?' : '?vista=' + s.vista + '&');
+const ligaMenu = (s) => DOMINIO + s.ruta + (s.publicado ? '?dueno=1&' : '?vista=' + s.vista + '&');
 const enVivo = (s, R) => ligaMenu(s) + 'aspecto=' + R.asp + '&letra=' + R.letra + '&paleta=' + R.pal;
 const wa = (txt) => 'https://wa.me/522201435851?text=' + encodeURIComponent(txt);
 const fotoDe = (f) => F[f] || (/^\/fotos\//.test(f || '') ? DOMINIO + f : /^blob:/.test(f || '') ? f : '');
@@ -133,16 +133,18 @@ const choque = (m, t) => {
   return mal.length ? 'A esa hora no abres: ' + diasTxt(mal).toLowerCase() + '. ' + (mal.length > 1 ? 'Esos días' : 'Ese día') + ' no se verá.' : '';
 };
 const raro = (antes, ahora) => antes > 0 && (ahora > antes * 1.5 || ahora < antes * 0.5);
+const secDe2 = (n, lista) => { const r = (t) => limpia(t).replace(/e?s$/, ''); return n ? lista.find((x) => r(x) === r(n)) || n : 'Otros'; };
 const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const pinta = (on) => (on ? { fondo: '#0E6B5C', texto: '#FFFFFF', borde: '#0E6B5C' } : { fondo: '#FFFFFF', texto: '#12302B', borde: '#6B897E' });
 const pizarra = (y) => [...y.gs, 'Sopa de ' + y.sopa.toLowerCase(), 'Agua de ' + y.agua.toLowerCase()].map((n) => ({ n }));
 const abreEd = (p) => ({ n: p.n, d: p.d, s: p.s, f: p.f, t: p.t, g: p.g, h: p.h, pr: p.pr.map((x) => [x[0], String(x[1])]) });
 const VACIO = { n: '', d: '', s: '', f: '', t: [], g: [], h: null, pr: [['', '']] };
 const INI = {
-  pantalla: 'inicio', q: '', filtro: '', soloNo: false, hoja: null, ed: null, edId: null, consejo: false, err: false, aviso: null, vista: 'franja', barra: null,
+  pantalla: 'inicio', q: '', filtro: '', soloNo: false, hoja: null, ed: null, edId: null, consejo: false, err: false, aviso: null, corte: 'franja', barra: null,
   hoy: DATOS.hoyListo || { sopa: 'Fideo', gs: [], agua: 'Jamaica' }, otro: '', propios: [], otroAv: false, R: null, pd: HOY, ph: Math.min(23, Math.max(5, Math.round(AHORA * 2) / 2)), masivo: null, codigo: false, correo: '', cambios: [], ...DATOS
 };
 // Lo que se guarda en la base; lo demás solo vive en la pantalla
+const IM = { fase: 'elige', txt: '', error: '', texto: '', fotos: [], filas: [], ve: false, cortado: false };
 const GUARDA = ['lista', 'secs', 'menus', 'rest', 'hoyListo', 'otros', 'cerrado', 'publicado'];
 let cola = Promise.resolve(), cuenta = 0;
 class Component extends DCLogic {
@@ -178,9 +180,9 @@ class Component extends DCLogic {
   revierte(c) { this.guarda('Listo, quedó como antes.', (st) => ({ ...c.rev(st), cambios: st.cambios.filter((x) => x.id !== c.id) })); }
   cambia(id, d) { return (s) => ({ lista: s.lista.map((p) => (p.id === id ? { ...p, ...d } : p)) }); }
   origen(s) { const p = s.edId === null ? null : s.lista.find((x) => x.id === s.edId) || s.lista[0]; return p ? abreEd(p) : VACIO; }
-  sucio(s) { return (s.ed && !igual(s.ed, this.origen(s))) || (s.R && !igual(s.R, s.rest)); }
+  sucio(s) { return (s.ed && !igual(s.ed, this.origen(s))) || (s.R && !igual(s.R, s.rest)) || !!(s.im && s.im.filas.length); }
   sale(d) {
-    const s = this.s(), va = () => this.setState({ hoja: null, ed: null, R: null, err: false, consejo: false, otroAv: false, ...d });
+    const s = this.s(), va = () => this.setState({ hoja: null, ed: null, R: null, im: null, err: false, consejo: false, otroAv: false, ...d });
     if (this.sucio(s)) this.setState({ hoja: { t: 'dejar', va } }); else va();
   }
   abre(id, mas) { this.sale({ pantalla: WEB ? 'menu' : 'editar', edId: id, masivo: null, nuevo: id === null, ...mas }); }
@@ -188,6 +190,20 @@ class Component extends DCLogic {
     const a = await eligeImagen(camara), yo = typeof panel !== 'undefined' && panel ? panel : this; if (!a) return;
     yo.avisa({ t: 'espera', txt: 'Preparando tu imagen…' });
     try { const x = await prepara(a); yo.avisa(null); pon(yo, x); } catch (e) { yo.cierra(); yo.avisa({ t: 'falla', txt: e.message === 'imagen' ? 'No pudimos abrir «' + a.name + '». Elige una imagen JPG o PNG.' : 'No se pudo subir la imagen. Revisa tu señal e inténtalo otra vez.' }, 8000); }
+  }
+  // Subir el menú completo: lee uno por uno y junta lo que encuentra para revisarlo
+  async lee(archivos, esFoto) {
+    if (!archivos.length) return; const yo = () => (typeof panel !== 'undefined' && panel ? panel : this), Z = (d) => yo().setState({ im: { ...yo().s().im, ...d } }), v = yo().s().im || IM, fallas = [];
+    const pasa = (i) => Z({ ...(i ? {} : v), fase: 'lee', error: '', txt: esFoto ? 'Leyendo la foto' + (archivos.length > 1 ? ' ' + (i + 1) + ' de ' + archivos.length : '') + '…' : 'Leyendo tu menú…' });
+    for (const [i, a] of archivos.entries()) {
+      pasa(i);
+      try {
+        let x; if (esFoto) { const f = await fotoMenu(a); x = await api('leer', f.b); if (!x.ok) throw Object.assign(new Error(x.error || ''), { motivo: x.motivo, claro: !!x.error }); const im = yo().s().im; if (!im) return; Z({ fotos: [...im.fotos, { url: f.url }] }); } else x = await leeArchivo(a);
+        const im = yo().s().im; if (!im) return; // salió mientras leíamos
+        Z({ filas: [...im.filas, ...x.platillos.filter((p) => !im.filas.some((q) => limpia(q.n) === limpia(p.n) && limpia(q.s) === limpia(p.s))).map((p) => ({ ...p, k: 'f' + (++cuenta), pr: p.pr.map(([n, y]) => [n, y ? String(y) : '']) }))], cortado: im.cortado || !!x.cortado });
+      } catch (e) { console.error(e); if (!yo().s().im) return; fallas.push((archivos.length > 1 ? 'Archivo ' + (i + 1) + ': ' : '') + (e.motivo === 'sesion' ? 'Tu sesión terminó. Recarga la página' : e.message === 'imagen' ? 'No pudimos abrir la imagen. Usa JPG o PNG' : e.claro ? e.message : 'No se pudo leer. Revisa tu señal e inténtalo otra vez') + '.'); if (['sesion', 'limite'].includes(e.motivo)) break; }
+    }
+    const im = yo().s().im; if (im) { Z({ fase: im.filas.length ? 'revisa' : 'elige', error: fallas.join(' ') }); window.scrollTo(0, 0); }
   }
   guardaPrecio(p, v) {
     const antes = p.pr, pr = p.pr.map((x, i) => [x[0], Number(v[i])]);
@@ -304,6 +320,12 @@ class Component extends DCLogic {
         mas: () => G({ o: [...h.o, ['', '']] }), fondo: ok ? '#0E6B5C' : '#E7F0EC', color: ok ? '#FFFFFF' : '#3F544E', boton: ok ? 'Listo, volver al platillo' : 'Escribe un nombre y una opción',
         listo: () => { if (!ok) return; const x = { n: h.n.trim(), t: h.k, o: llenas }; this.cierra({ ed: { ...E, g: h.i < 0 ? [...E.g, x] : E.g.map((y, j) => (j === h.i ? x : y)) } }); }, quita: () => this.cierra({ ed: { ...E, g: E.g.filter((y, j) => j !== h.i) } }) });
     }
+    if (t === 'fila') {
+      const Y = (d) => pon({ hoja: { ...h, ...d, mal: false } }), ok = h.n.trim() && h.pr.every((x) => Number(x[1]) > 0 && (h.pr.length < 2 || x[0].trim())), q = (f) => ({ ...s.im, filas: f(s.im.filas) }), todas = [...new Set([...s.secs, ...s.im.filas.map((f) => secDe2(f.s, s.secs)), h.s])];
+      Object.assign(H, { n: h.n, d: h.d, s: h.s, secs: todas.map((n) => ({ n, on: n === h.s })), ponN: (e) => Y({ n: val(e) }), ponD: (e) => Y({ d: val(e) }), ponS: (e) => Y({ s: val(e) }), varios: h.pr.length > 1, mal: !!h.mal,
+        precios: h.pr.map((x, i) => ({ nombre: x[0], valor: x[1], voz: h.pr.length > 1 ? 'Precio de ' + (x[0] || 'tamaño ' + (i + 1)) : 'Precio', vozN: 'Tamaño ' + (i + 1), ponN: (e) => Y({ pr: h.pr.map((y, j) => (j === i ? [val(e), y[1]] : y)) }), ponV: (e) => Y({ pr: h.pr.map((y, j) => (j === i ? [y[0], num(val(e))] : y)) }) })),
+        listo: () => (ok ? this.cierra({ im: q((l) => l.map((f) => (f.k === h.k ? { ...f, n: h.n.trim(), d: h.d.trim(), s: h.s, pr: h.pr } : f))) }) : pon({ hoja: { ...h, mal: true } })), quita: () => this.cierra({ im: q((l) => l.filter((f) => f.k !== h.k)) }) });
+    }
     const dias = (d, f) => SEMANA.map(([k, c, n]) => ({ c, n: mayus(n), on: d.includes(k), ...pinta(d.includes(k)), cambia: () => f(d.includes(k) ? d.filter((x) => x !== k) : [...d, k]) }));
     if (t === 'horario') {
       const Z = (d) => pon({ hoja: { ...h, ...d } }), ok = h.siempre || (h.h.d.length && h.h.de < h.h.a);
@@ -350,9 +372,43 @@ class Component extends DCLogic {
       guarda: () => { if (!Y.gs.length) return; const antes = s.hoyListo; this.guarda('Lo de hoy ya está en tu menú.', () => ({ hoyListo: { ...Y }, pantalla: 'inicio' }), { txt: 'Comida del día: lo de hoy', rev: () => ({ hoyListo: antes }) }); }
     };
 
-    const porF = s.vista === 'franja', datos = porF ? FRANJAS : DIAS, max = Math.max(...datos.map((x) => x[1])), sel = s.barra ?? datos.findIndex((x) => x[1] === max), D = datos[sel];
-    const barras = datos.map((x, i) => ({ n: x[0], num: x[1], alto: Math.round((x[1] / max) * 118) + 'px', color: i === sel ? '#0E6B5C' : '#8DBFB1', peso: i === sel ? 700 : 500, elige: () => pon({ barra: i }), voz: x[0] + ', ' + x[1] + ' veces' }));
-    const lectura = porF ? D[2] : D[2] + ' lo abrieron ' + D[1] + ' veces' + (D[1] === max ? '. Es tu día más fuerte.' : '.');
+    const ej = s.ejemplo && !s.reales, W = s.sem, veces = (n) => n + (n === 1 ? ' vez' : ' veces'), porF = s.corte === 'franja';
+    const diaC = (d) => SEMANA.find((x) => x[0] === new Date(d + 'T12:00:00Z').getUTCDay())[2], deF = (a, b) => { const h = W.horas.slice(a, b), m = Math.max(...h); return m ? ' La hora con más movimiento es de ' + hora(a + h.indexOf(m)) + ' a ' + hora(a + h.indexOf(m) + 1) + '.' : ''; };
+    const FR = ej || !W ? FRANJAS : [['Mañana', W.franjas[0], 'Antes de las 12.' + deF(0, 12)], ['Comida', W.franjas[1], 'De 12 a 4 pm.' + deF(12, 16)], ['Noche', W.franjas[2], 'Desde las 4 pm.' + deF(16, 24)]];
+    const DS = ej || !W ? DIAS : W.dias.map(([d, n], i) => [i === 6 ? 'Hoy' : mayus(diaC(d).slice(0, 3)), n, i === 6 ? 'Hoy' : 'El ' + diaC(d)]);
+    const datos = porF ? FR : DS, max = Math.max(1, ...datos.map((x) => x[1])), sel = s.barra ?? Math.max(0, datos.findIndex((x) => x[1] === max)), D = datos[sel];
+    const barras = datos.map((x, i) => ({ n: x[0], num: x[1], alto: Math.max(3, Math.round((x[1] / max) * 118)) + 'px', color: i === sel ? '#0E6B5C' : '#8DBFB1', peso: i === sel ? 700 : 500, elige: () => pon({ barra: i }), voz: x[0] + ', ' + veces(x[1]) }));
+    const lectura = porF ? D[2] : D[2] + ' lo abrieron ' + veces(D[1]) + (D[1] === max && datos.filter((x) => x[1]).length > 2 ? '. Es tu día más fuerte.' : '.');
+    const nomP = (id) => L.find((p) => p.id === id), ti = (ej ? TOP.map(([n, a, b]) => ({ n, a, b })) : (W ? W.platillos : []).filter((x) => nomP(x.id) && x.a).sort((a, b) => b.a - a.a).slice(0, 5).map((x) => ({ n: nomP(x.id).n, a: x.a, b: x.l }))), tm = Math.max(1, ...ti.map((x) => Math.max(x.a, x.b)));
+    const META = 100, cj = ej || !W || W.visitas < META ? null : W.platillos.filter((x) => nomP(x.id) && x.a >= 20 && x.l / x.a < 0.15).sort((a, b) => b.a - a.a)[0], cp = cj && nomP(cj.id);
+    const dif = W && W.antes !== null ? W.visitas - W.antes : null, nh = (W ? W.platillos : []).filter((x) => x.n && nomP(x.id)).sort((a, b) => b.n - a.n).slice(0, 3);
+    const sem = { ej, real: !ej && !!W, nada: !ej && !!W && !W.visitas, hay: ej || (!!W && W.visitas > 0), carga: !ej && !W, otra: s.ejemplo, otraTxt: ej ? 'Ver los datos reales' : 'Ver el ejemplo', cambia: () => pon({ reales: !s.reales, barra: null }), nota: ej ? 'Datos de ejemplo, para que veas cómo se usa.' : 'Los últimos 7 días, con hoy incluido.',
+      titulo: 'Abrieron tu menú ' + veces(ej ? 312 : W ? W.visitas : 0), cmp: ej ? '41 más que la semana pasada' : dif === null ? (W && W.desde ? 'Empezamos a contar el ' + fechaTxt(W.desde) + '.' : '') : dif ? Math.abs(dif) + (dif > 0 ? ' más' : ' menos') + ' que los 7 días anteriores' : 'Igual que los 7 días anteriores',
+      conConsejo: ej || !!cj, cT: ej ? 'Muchos abren el mole y pocos lo agregan' : cj ? 'Muchos abren «' + cp.n + '» y pocos lo agregan' : '', cF: ej ? F.mole : cj ? fotoDe(cp.f) : '', conF: ej || !!(cj && fotoDe(cp.f)), cA: ej ? 64 : cj ? cj.a : 0, cB: ej ? 6 : cj ? cj.l : 0, cW: ej ? '9.4%' : cj ? Math.max(1, (cj.l / cj.a) * 100) + '%' : '0%', edita: () => { const m = ej ? L.find((p) => /^mole/i.test(p.n)) : cp; if (m) this.abre(m.id, { consejo: true }); else this.sale({ pantalla: 'menu' }); },
+      pronto: !ej && !!W && W.visitas > 0 && W.visitas < META, pTxt: W ? 'Llevas ' + W.visitas + ' de ' + META + ' visitas esta semana. Con ' + META + ' ya te decimos qué platillos llaman la atención y cuáles conviene explicar mejor.' : '', pW: W ? Math.min(100, W.visitas) + '%' : '0%',
+      conTop: ti.length > 0, top: ti.map((x) => ({ ...x, abre: (x.a / tm) * 100 + '%', agrega: (x.b / tm) * 100 + '%' })), conNo: ej || nh.length > 0, no: ej ? [{ txt: 'Lengua en salsa verde: la abrieron 19 veces cuando ya se había acabado.' }] : nh.map((x) => ({ txt: nomP(x.id).n + ': lo abrieron ' + veces(x.n) + ' cuando ya no había.' })),
+      consejoQr: s.publicado ? 'Pon el QR en cada mesa y en la entrada, y pide a tus meseros que lo señalen al dar la bienvenida.' : 'Tu menú todavía no está publicado. Cuando lo publiques, aquí verás cuántas veces lo abren.' };
+    // Subir menú
+    const im = s.im || IM, Zi = (d) => pon({ im: { ...im, ...d } }), raiz = (t) => limpia(t).replace(/e?s$/, ''), secDe = secDe2;
+    const fi = im.filas.map((f) => { const ig = L.filter((p) => limpia(p.n) === limpia(f.n)), ya = ig.find((p) => raiz(p.s) === raiz(f.s)) || (ig.length === 1 ? ig[0] : null), falta = !f.n.trim() || f.pr.some((x) => !Number(x[1])) || (f.pr.length > 1 && f.pr.some((x) => !x[0].trim())); return { ...f, sec: secDe(f.s, s.secs), ya, falta, que: falta ? 'falta' : !ya ? 'nuevo' : igual(ya.pr.map((x) => x[1]), f.pr.map((x) => Number(x[1]))) ? 'igual' : 'cambia' }; });
+    const cn = (q) => fi.filter((f) => f.que === q).length, nF = cn('falta'), nN = cn('nuevo'), nC = cn('cambia'), nI = cn('igual'), plu = (n, a, b) => n + ' ' + (n === 1 ? a : b), ord = [...new Set(fi.filter((f) => f.que !== 'falta' && f.que !== 'igual').map((f) => f.sec))];
+    const verF = (f) => ({ n: f.n || 'Sin nombre', d: f.d, conD: !!f.d, falta: f.falta, precio: f.falta ? 'Falta el precio' : f.pr.map((x) => (x[0] ? x[0] + ' ' : '') + pesos(x[1])).join(', '), color: f.falta ? '#B3261E' : '#12302B', antes: f.que === 'cambia' ? 'Ahora cuesta ' + f.ya.pr.map((x) => pesos(x[1])).join(' y ') : '', cambia: f.que === 'cambia', voz: 'Corregir ' + (f.n || 'platillo'), abre: () => pon({ hoja: { t: 'fila', k: f.k, n: f.n, d: f.d, s: f.sec, pr: f.pr } }) });
+    const subir = { elige: im.fase === 'elige', lee: im.fase === 'lee', revisa: im.fase === 'revisa', txt: im.txt, error: im.error, conCamara: !WEB, texto: im.texto, ponTexto: (e) => Zi({ texto: val(e) }),
+      camara: async () => this.lee(await eligeArchivos('image/*', false, true), true), fotos: async () => this.lee(await eligeArchivos('image/*', true), true), archivo: async () => this.lee(await eligeArchivos('.xlsx,.csv,.tsv,.pdf,.docx,.txt,.xls', false), false),
+      leeTexto: () => { if (im.texto.trim().length < 8) return Zi({ error: 'Pega el texto de tu menú, con sus precios.' }); this.lee([new File([im.texto], 'menu.pegado')], false); },
+      titulo: plu(im.filas.length, 'platillo encontrado', 'platillos encontrados'), resumen: [nN && plu(nN, 'nuevo', 'nuevos'), nC && plu(nC, 'cambia de precio', 'cambian de precio'), nI && plu(nI, 'ya estaba igual y se queda', 'ya estaban iguales y se quedan')].filter(Boolean).map((x) => x + '.').join(' '), cortado: im.cortado,
+      conFaltan: nF > 0, faltanT: nF === 1 ? 'A uno le falta el precio' : 'A ' + nF + ' les falta el precio', faltan: fi.filter((f) => f.falta).map(verF), secs: ord.map((n) => ({ n, nueva: !s.secs.includes(n), filas: fi.filter((f) => f.sec === n && ['nuevo', 'cambia'].includes(f.que)).map(verF) })),
+      conFotos: im.fotos.length > 0, ve: im.ve || WEB, fotosL: im.fotos, verTxt: im.ve ? 'Esconder la foto' : 'Ver la foto', alterna: () => Zi({ ve: !im.ve }), otra: async () => this.lee(await eligeArchivos('image/*', true), true),
+      fondo: nF || !(nN + nC) ? '#D6E3DD' : '#0E6B5C', color: nF || !(nN + nC) ? '#3F544E' : '#FFFFFF', boton: nF ? 'Completa o quita ' + (nF === 1 ? 'el que falta' : 'los ' + nF + ' que faltan') : !(nN + nC) ? 'No hay nada nuevo que agregar' : [nN && 'Agregar ' + plu(nN, 'platillo', 'platillos'), nC && (nN ? 'cambiar ' : 'Cambiar ') + plu(nC, 'precio', 'precios')].filter(Boolean).join(' y '),
+      vuelve: () => this.sale({ pantalla: L.length ? 'menu' : 'inicio' }),
+      guarda: () => {
+        if (nF) { const f = fi.find((x) => x.falta); return verF(f).abre(); } if (!(nN + nC)) return;
+        const marca = 'i-' + Date.now().toString(36) + '-', nuevos = fi.filter((f) => f.que === 'nuevo').map((f, i) => ({ id: marca + i, s: f.sec, n: f.n.trim(), d: f.d.trim(), f: '', pr: f.pr.map((x) => [x[0].trim(), Number(x[1])]), t: [], g: [], h: null, hay: true, solo: true, oculto: false }));
+        const camb = new Map(fi.filter((f) => f.que === 'cambia').map((f) => [f.ya.id, [f.ya.pr, f.pr.map((x) => [x[0].trim(), Number(x[1])])]])), agr = [...new Set(nuevos.map((x) => x.s))].filter((n) => !s.secs.includes(n));
+        const pone = (k) => (p) => (camb.has(p.id) ? { ...p, pr: camb.get(p.id)[k] } : p), ids = new Set(nuevos.map((x) => x.id)), fijo = (st) => st.menus.find((x) => x.modo === 'siempre');
+        this.guarda([nN && plu(nN, 'platillo nuevo', 'platillos nuevos'), nC && plu(nC, 'precio cambiado', 'precios cambiados')].filter(Boolean).join(' y ') + ' en tu menú.', (st) => ({ lista: [...st.lista.map(pone(1)), ...nuevos], secs: [...st.secs, ...agr.filter((n) => !st.secs.includes(n))], menus: st.menus.map((m) => (m === fijo(st) ? { ...m, secs: [...new Set([...m.secs, ...agr])] } : m)), im: null, pantalla: 'menu', filtro: '', q: '' }),
+          { txt: 'Menú subido: ' + plu(nN + nC, 'platillo', 'platillos'), rev: (st) => { const lista = st.lista.filter((p) => !ids.has(p.id)).map(pone(0)), se = agr.filter((n) => !lista.some((p) => p.s === n)); return { lista, secs: st.secs.filter((n) => !se.includes(n)), menus: st.menus.map((m) => ({ ...m, secs: m.secs.filter((n) => !se.includes(n)) })) }; } });
+      } };
 
     const R = s.R || s.rest, ponR = (d) => pon({ R: { ...R, ...d } }), P = PALETAS.find((x) => x[0] === R.pal), LT = LETRAS.find((x) => x[0] === R.letra), Pg = PALETAS.find((x) => x[0] === s.rest.pal), rs = !igual(R, s.rest), rok = R.n.trim() && SEMANA.some((x) => R.t[x[0]].length);
     const rest = {
@@ -386,26 +442,92 @@ class Component extends DCLogic {
     const menus = { filas: s.menus.map(mUi), nuevo: () => pon({ hoja: { t: 'menu', id: null, m: mm(null, '', 'horario', [], [{ d: LS, de: 8, a: 13 }]) } }), ahora: s.cerrado ? 'Hoy no abres' : lista(ven(HOY, AHORA).si.map((m) => m.n)) || 'Ningún menú',
       dias: dias([s.pd], (d) => pon({ pd: d.find((x) => x !== s.pd) ?? s.pd })), h: String(s.ph), ponH: (e) => pon({ ph: Number(val(e)) }), abierto: abre(s.rest.t, s.pd, s.ph), cerrado: !abre(s.rest.t, s.pd, s.ph), si: pr.si.map(linea), final: pr.final.map(linea), hayFinal: pr.final.length > 0, hayOculto: pr.oculto.length > 0, oculto: lista(pr.oculto.map((m) => m.n)), nada: !pr.si.length, sueltas: sueltas.length ? (sueltas.length > 1 ? 'Estas secciones no están en ningún menú y nadie las ve: ' : 'Esta sección no está en ningún menú y nadie la ve: ') + lista(sueltas) + '.' : '', haySueltas: sueltas.length > 0 };
 
-    const nav = [['inicio', 'Inicio', 'M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z'], ['menu', 'Tu menú', 'M5 4h14v16H5zM9 9h6M9 13h6M9 17h3'], ['semana', 'Tu semana', 'M5 20v-7M12 20V5M19 20v-10'], ['restaurante', 'Restaurante', 'M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6']].map(([k, n, icono]) => { const on = s.pantalla === k || (k === 'inicio' && s.pantalla === 'hoy') || (k === 'menu' && ['editar', 'menus'].includes(s.pantalla)) || (k === 'restaurante' && s.pantalla === 'plantillas'); return { n, icono, actual: on ? 'page' : 'false', va: () => this.sale({ pantalla: k, aviso: null, edId: null, nuevo: false, masivo: null, q: '' }), fondo: on ? (WEB ? '#FFFFFF' : '#E7F0EC') : 'transparent', color: on ? '#0E6B5C' : '#3F544E' }; });
-    const es = (k) => s.pantalla === k, av = s.aviso, pocos = !s.ejemplo, panel = WEB && es('menu') && !s.masivo && (s.edId !== null || !!s.nuevo);
+    const nav = [['inicio', 'Inicio', 'M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z'], ['menu', 'Tu menú', 'M5 4h14v16H5zM9 9h6M9 13h6M9 17h3'], ['semana', 'Tu semana', 'M5 20v-7M12 20V5M19 20v-10'], ['restaurante', 'Restaurante', 'M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6']].map(([k, n, icono]) => { const on = s.pantalla === k || (k === 'inicio' && s.pantalla === 'hoy') || (k === 'menu' && ['editar', 'menus', 'subir'].includes(s.pantalla)) || (k === 'restaurante' && s.pantalla === 'plantillas'); return { n, icono, actual: on ? 'page' : 'false', va: () => this.sale({ pantalla: k, aviso: null, edId: null, nuevo: false, masivo: null, q: '' }), fondo: on ? (WEB ? '#FFFFFF' : '#E7F0EC') : 'transparent', color: on ? '#0E6B5C' : '#3F544E' }; });
+    const es = (k) => s.pantalla === k, av = s.aviso, panel = WEB && es('menu') && !s.masivo && (s.edId !== null || !!s.nuevo);
     return {
-      enEntrada: es('entrada'), dentro: !es('entrada'), enInicio: es('inicio'), enMenu: es('menu'), enEditar: es('editar'), enSemana: es('semana'), enHoy: es('hoy'), enRest: es('restaurante'), enMenus: es('menus'), fechaHoy: mayus(SEMANA.find((x) => x[0] === HOY)[2]) + ' ' + fechaTxt(fechaMx()), enPlant: es('plantillas'), miMenu: ligaMenu(s).slice(0, -1), plant, menus, conBarra: !es('entrada') && !es('editar') && !es('hoy') && !es('restaurante') || (es('restaurante') && !rs), restPie: rs,
+      enEntrada: es('entrada'), dentro: !es('entrada'), enInicio: es('inicio'), enMenu: es('menu'), enEditar: es('editar'), enSemana: es('semana'), enHoy: es('hoy'), enRest: es('restaurante'), enMenus: es('menus'), fechaHoy: mayus(SEMANA.find((x) => x[0] === HOY)[2]) + ' ' + fechaTxt(fechaMx()), enPlant: es('plantillas'), miMenu: ligaMenu(s).slice(0, -1), plant, menus, conBarra: !es('entrada') && !es('editar') && !es('hoy') && !es('restaurante') && !(es('subir') && subir.revisa) || (es('restaurante') && !rs), restPie: rs,
       logoG: fotoDe(s.rest.logo) || (s.ejemplo ? Pg[5] : ''), conLogoG: !!s.rest.logo || s.ejemplo, ejemplo: s.ejemplo, conOtros: OTROS, otros: () => this.sale({}) || (this.sucio(this.s()) ? null : location.assign('/')), porPublicar: !s.publicado, sinPlatillos: !L.length, yaPlatillos: L.length > 0, publica: () => this.guarda('Tu menú ya se puede ver.', () => ({ publicado: true }), { txt: 'Menú publicado', rev: () => ({ publicado: false }) }), sinCorrida: s.publicado && !s.conHoy && !s.cerrado, cuantos: L.length + (L.length === 1 ? ' platillo' : ' platillos'), nombre: s.rest.n, estado: s.cerrado ? 'Hoy no abrimos' : abre(s.rest.t, HOY, AHORA) ? 'Abierto, cierra a las ' + hora(cierraA(s.rest.t, AHORA)) : 'Cerrado a esta hora', estadoBoton: s.cerrado ? 'Avisar que sí abrimos' : 'Avisar que hoy no abrimos', cierraHoy: () => (s.cerrado ? this.guarda('Tu menú ya dice que hoy abres.', () => ({ cerrado: false })) : pon({ hoja: { t: 'cierre' } })), siCierra: () => { this.cierra(); this.guarda('Tu menú ya dice que hoy no abren.', () => ({ cerrado: true }), { txt: 'Hoy no abrimos', rev: () => ({ cerrado: false }) }); },
       agotados, sinAgotados: !agotados.length, hoy, faltaHoy: s.publicado && s.conHoy && !s.hoyListo && !s.cerrado, hayHoy: s.publicado && s.conHoy && !!s.hoyListo && !s.cerrado, cerrado: s.cerrado && s.publicado, lineas: s.hoyListo ? pizarra(s.hoyListo) : [], irHoy: () => this.sale({ pantalla: 'hoy', aviso: null }), irInicio: () => pon({ pantalla: 'inicio' }),
       cambios: s.cambios.map((c) => ({ txt: c.txt, hora: c.hora, voz: 'Deshacer: ' + c.txt, f: () => this.revierte(c) })), hayCambios: s.cambios.length > 0,
       q: s.q, busca: (e) => pon({ q: val(e) }), secciones, sinResultados: !secciones.length, filtroTxt: s.filtro || 'Secciones', filtroOn: !!s.filtro, abreFiltro: () => pon({ hoja: { t: 'secciones', para: 'menu' } }), vacioT: !L.length ? 'Tu menú está vacío' : s.soloNo && !s.q.trim() ? 'No hay platillos agotados' : 'No encontramos ese platillo', vacioD: !L.length ? 'Agrega tu primer platillo con su nombre y su precio.' : s.soloNo && !s.q.trim() ? 'Todo tu menú está disponible.' : 'Prueba con otra palabra o agrégalo como nuevo.', noTxt: 'Agotados (' + agotados.length + ')', no: { on: s.soloNo, ...pinta(s.soloNo) }, fi: pinta(!!s.filtro), alternaNo: () => pon({ soloNo: !s.soloNo, filtro: '' }),
       webSecciones: [['', 'Todo el menú'], ...s.secs.map((n) => [n, n])].map(([k, n]) => ({ n, c: k ? L.filter((p) => p.s === k).length : L.length, on: s.filtro === k && !s.soloNo, ...pinta(s.filtro === k && !s.soloNo), elige: () => pon({ filtro: k, soloNo: false }) })),
       normal: !s.masivo, masivo: !!s.masivo, abreMasivo: () => this.sale({ masivo: {}, edId: null, nuevo: false }), cierraMasivo: () => pon({ masivo: null }), guardaMasivo, masivoTxt: malos.length ? 'Hay un precio vacío' : cambiados.length ? cambiados.length + (cambiados.length > 1 ? ' precios por guardar' : ' precio por guardar') : 'Escribe los precios nuevos en la lista', mFondo: cambiados.length && !malos.length ? '#0E6B5C' : '#D6E3DD', mColor: cambiados.length && !malos.length ? '#FFFFFF' : '#3F544E',
-      panel, irMenu: () => this.sale({ pantalla: 'menu', aviso: null, edId: null, q: '' }), irMenus: () => this.sale({ pantalla: 'menus', aviso: null, edId: null, nuevo: false, masivo: null }), hallados: s.q.trim() ? visibles.slice(0, 5) : [], nadaQ: !!s.q.trim() && !visibles.length, irSemana: () => this.sale({ pantalla: 'semana', aviso: null }), editaMole: () => { const m = L.find((p) => /^mole/i.test(p.n)); if (m) this.abre(m.id, { consejo: true }); else this.sale({ pantalla: 'menu' }); }, nuevo: () => this.abre(null), cierraPanel: () => this.sale({ edId: null, nuevo: false }),
-      ed, hayHoja: !!h, H, hPrecio: t === 'precio', hSecc: t === 'secciones', hImagen: t === 'imagen', hGrupo: t === 'grupo', hHorario: t === 'horario', hBorrar: t === 'borrar', hRaros: t === 'raros', hDejar: t === 'dejar', hCierre: t === 'cierre', hDia: t === 'dia', hRed: t === 'red', hMenu: t === 'menu', hLogo: t === 'logo', cierra: () => this.cierra(),
-      pocos, suficientes: !pocos, vistas: [['franja', 'Por momento'], ['dia', 'Por día']].map(([k, n]) => ({ n, on: s.vista === k, ...pinta(s.vista === k), elige: () => pon({ vista: k, barra: null }) })), barras, lectura, top: TOP.map(([n, a, b]) => ({ n, a, b, abre: (a / 88) * 100 + '%', agrega: (b / 88) * 100 + '%' })),
+      panel, irMenu: () => this.sale({ pantalla: 'menu', aviso: null, edId: null, q: '' }), irMenus: () => this.sale({ pantalla: 'menus', aviso: null, edId: null, nuevo: false, masivo: null }), hallados: s.q.trim() ? visibles.slice(0, 5) : [], nadaQ: !!s.q.trim() && !visibles.length, irSemana: () => this.sale({ pantalla: 'semana', aviso: null }), nuevo: () => this.abre(null), cierraPanel: () => this.sale({ edId: null, nuevo: false }),
+      ed, hayHoja: !!h, H, hPrecio: t === 'precio', hSecc: t === 'secciones', hImagen: t === 'imagen', hGrupo: t === 'grupo', hHorario: t === 'horario', hBorrar: t === 'borrar', hRaros: t === 'raros', hDejar: t === 'dejar', hCierre: t === 'cierre', hDia: t === 'dia', hRed: t === 'red', hMenu: t === 'menu', hLogo: t === 'logo', hFila: t === 'fila', subir, enSubir: es('subir'), irSubir: () => this.sale({ pantalla: 'subir', aviso: null, edId: null, nuevo: false, masivo: null }), sem, semHay: !ej && !!W && W.visitas > 0, cierra: () => this.cierra(),
+      vistas: [['franja', 'Por momento'], ['dia', 'Por día']].map(([k, n]) => ({ n, on: s.corte === k, ...pinta(s.corte === k), elige: () => pon({ corte: k, barra: null }) })), barras, lectura,
       rest, nav, codigo: s.codigo, sinCodigo: !s.codigo, pideCodigo: () => pon({ codigo: true }), entra: () => pon({ pantalla: 'inicio' }), correo: s.correo, ponCorreo: (e) => pon({ correo: val(e) }), mandaCodigo: luego('Te mandamos un código de 6 números a tu correo.'), sale: () => this.sale({}) || (this.sucio(this.s()) ? null : location.assign('/cdn-cgi/access/logout')),
-      hayAviso: !!av, aviso: av ? av.txt : '', avisoAc: av ? av.ac : '', avisoCon: !!(av && av.ac), avisoF: () => (av.f ? av.f() : this.guarda('Molletes ya cuesta $75 en tu menú.', this.cambia(4, { pr: [['', 75]] }), { txt: 'Molletes: de $72 a $75', rev: this.cambia(4, { pr: [['', 72]] }) }, true)), avFondo: av && av.t === 'falla' ? '#8C1D18' : '#12302B', avColor: av && av.t === 'falla' ? '#FFFFFF' : '#F2A71B', avRol: av && av.t === 'falla' ? 'alert' : 'status', avAbajo: es('editar') || es('hoy') || (es('restaurante') && rs) ? '104px' : '94px'
+      hayAviso: !!av, aviso: av ? av.txt : '', avisoAc: av ? av.ac : '', avisoCon: !!(av && av.ac), avisoF: () => (av.f ? av.f() : this.guarda('Molletes ya cuesta $75 en tu menú.', this.cambia(4, { pr: [['', 75]] }), { txt: 'Molletes: de $72 a $75', rev: this.cambia(4, { pr: [['', 72]] }) }, true)), avFondo: av && av.t === 'falla' ? '#8C1D18' : '#12302B', avColor: av && av.t === 'falla' ? '#FFFFFF' : '#F2A71B', avRol: av && av.t === 'falla' ? 'alert' : 'status', avAbajo: es('editar') || es('hoy') || (es('subir') && subir.revisa) || (es('restaurante') && rs) ? '104px' : '94px'
     };
   }
 }
 
 return Component;
+}
+// Subir un menú completo: prepara fotos y lee hojas de Excel o CSV en el propio aparato. Fotos, PDF y Word los lee el servidor.
+const eligeArchivos = (acepta, varios, camara) => new Promise((si) => {
+  const i = document.createElement('input'); i.type = 'file'; i.accept = acepta; i.multiple = varios; if (camara) i.capture = 'environment';
+  i.style.display = 'none'; document.body.append(i); i.onchange = () => { si([...i.files]); i.remove(); }; i.oncancel = () => { si([]); i.remove(); }; i.click();
+});
+const fotoMenu = async (a) => {
+  const u = URL.createObjectURL(a), m = await new Promise((si, no) => { const x = new Image(); x.onload = () => si(x); x.onerror = () => no(new Error('imagen')); x.src = u; });
+  const e = Math.min(1, 2000 / Math.max(m.naturalWidth, m.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(m.naturalWidth * e); c.height = Math.round(m.naturalHeight * e);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(m, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+  const b = await new Promise((si) => c.toBlob(si, 'image/jpeg', 0.86)); return { b, url: URL.createObjectURL(b) };
+};
+const suave = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const normalTxt = (t) => { t = String(t ?? '').replace(/\s+/g, ' ').trim(); return t.length > 3 && t === t.toUpperCase() && /[A-ZÁÉÍÓÚÑ]{3}/.test(t) ? t.charAt(0) + t.slice(1).toLowerCase() : t.charAt(0).toUpperCase() + t.slice(1); };
+const aPesos = (v) => { const m = String(v ?? '').replace(/[\s$]/g, '').match(/^(\d{1,3}(?:,\d{3})+|\d+)(?:[.,](\d{1,2})\d*)?(?:mxn|pesos|m\.n\.)?$/i); if (!m) return null; const n = Math.round(Number(m[1].replace(/,/g, '') + '.' + (m[2] || 0))); return n >= 1 && n <= 99999 ? n : null; };
+
+// Un .xlsx es un zip con archivos XML
+async function abreZip(buf) {
+  const v = new DataView(buf), b = new Uint8Array(buf), de = (i, n) => new TextDecoder().decode(b.subarray(i, i + n)); let f = b.length - 22; while (f >= 0 && v.getUint32(f, true) !== 0x06054b50) f--; if (f < 0) throw new Error('archivo');
+  const en = {}; let p = v.getUint32(f + 16, true);
+  for (let i = v.getUint16(f + 10, true); i > 0; i--) { const n = v.getUint16(p + 28, true); en[de(p + 46, n)] = { m: v.getUint16(p + 10, true), t: v.getUint32(p + 20, true), o: v.getUint32(p + 42, true) }; p += 46 + n + v.getUint16(p + 30, true) + v.getUint16(p + 32, true); }
+  return async (ruta) => { const e = en[ruta]; if (!e) return null; const i = e.o + 30 + v.getUint16(e.o + 26, true) + v.getUint16(e.o + 28, true), d = b.subarray(i, i + e.t); const t = e.m ? await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text() : new TextDecoder().decode(d); return new DOMParser().parseFromString(t, 'application/xml'); };
+}
+async function hojasXlsx(buf) {
+  const lee = await abreZip(buf), T = (n, t) => [...n.getElementsByTagNameNS('*', t)], wb = await lee('xl/workbook.xml'), rel = await lee('xl/_rels/workbook.xml.rels'); if (!wb) throw new Error('archivo');
+  const junta = (n) => T(n, 't').filter((x) => x.parentNode.localName !== 'rPh').map((x) => x.textContent).join(''), ss = await lee('xl/sharedStrings.xml'), textos = ss ? T(ss, 'si').map(junta) : [], sale = [];
+  for (const h of T(wb, 'sheet')) {
+    if (/hidden/i.test(h.getAttribute('state') || '') || /^(ejemplo|instruc)/i.test(h.getAttribute('name') || '')) continue;
+    const id = h.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || h.getAttribute('r:id'), r = T(rel, 'Relationship').find((x) => x.getAttribute('Id') === id); if (!r) continue;
+    const d = r.getAttribute('Target'), x = await lee(d.startsWith('/') ? d.slice(1) : 'xl/' + d); if (!x) continue;
+    const filas = T(x, 'row').slice(0, 1500).map((f) => { const l = []; for (const c of T(f, 'c')) { const k = (c.getAttribute('r') || '').replace(/\d/g, ''), j = k ? [...k].reduce((a, y) => a * 26 + y.charCodeAt(0) - 64, 0) - 1 : l.length, t = c.getAttribute('t'), w = T(c, 'v')[0]?.textContent ?? ''; if (j < 60) l[j] = t === 's' ? textos[+w] ?? '' : t === 'inlineStr' ? junta(c) : w; } return Array.from(l, (y) => String(y ?? '').trim()); });
+    sale.push([h.getAttribute('name'), filas]);
+  }
+  return sale;
+}
+function hojaCsv(buf) {
+  let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { t = new TextDecoder('windows-1252').decode(buf); }
+  t = t.replace(/^\ufeff/, ''); const l1 = t.split('\n', 1)[0], sep = [',', ';', '\t'].sort((a, b) => l1.split(b).length - l1.split(a).length)[0], filas = [[]]; let c = '', q = false;
+  for (let i = 0; i < t.length; i++) { const x = t[i]; if (q) { if (x === '"') { if (t[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += x; } else if (x === '"') q = true; else if (x === sep || x === '\n') { filas.at(-1).push(c.trim()); c = ''; if (x === '\n') filas.push([]); } else if (x !== '\r') c += x; }
+  filas.at(-1).push(c.trim()); return [['', filas.slice(0, 1500)]];
+}
+// Reconoce las columnas por su título. Si no puede, devuelve null y se lee como texto
+function platillosDe([hoja, filas], conHoja) {
+  const es = { n: /^(platillo|nombre|producto|articulo|bebida|concepto|menu|item)/, d: /^(descrip|ingredient|detalle|incluye)/, s: /^(seccion|categoria|grupo|tipo|clasif|familia)/, p: /(precio|costo|importe|\$)/, no: /^(clave|codigo|sku|id|no\.?|num|iva|stock|existencia|notas?|costo$)/ };
+  const k = filas.slice(0, 12).findIndex((f) => f.some((c) => es.n.test(suave(c))) && f.filter(Boolean).length > 1); if (k < 0) return null;
+  const T = filas[k].map(suave), col = (r) => T.findIndex((t) => r.test(t)), cn = col(es.n), cd = col(es.d), cs = col(es.s), cuerpo = filas.slice(k + 1).filter((f) => f.some(Boolean));
+  const cp = T.map((t, i) => i).filter((i) => ![cn, cd, cs].includes(i) && T[i] && !es.no.test(T[i]) && cuerpo.some((f) => aPesos(f[i])) && (es.p.test(T[i]) || cuerpo.filter((f) => f[i]).every((f) => aPesos(f[i])))); if (!cp.length) return null;
+  const sale = []; let sec = conHoja ? normalTxt(hoja) : '';
+  for (const f of cuerpo) {
+    const n = normalTxt(f[cn]), v = cp.map((i) => [normalTxt(filas[k][i].replace(/precio|\$|\(|\)/gi, '').trim()), aPesos(f[i])]).filter((x) => x[1]), d = cd < 0 ? '' : normalTxt(f[cd]);
+    if (cs >= 0 && f[cs]) sec = normalTxt(f[cs]);
+    if (!n) { const solo = f.filter(Boolean); if (cs < 0 && solo.length === 1 && !aPesos(solo[0])) sec = normalTxt(solo[0]); continue; }
+    if (!v.length && !d && cs < 0 && f.filter(Boolean).length === 1) { sec = n; continue; }
+    sale.push({ s: sec.slice(0, 40), n: n.slice(0, 80), d: d.slice(0, 240), pr: v.length > 1 && v.every((x) => x[0]) ? v : [['', v[0]?.[1] ?? null]] });
+  }
+  return sale.length ? sale : null;
+}
+async function leeArchivo(a) {
+  const nom = a.name.toLowerCase(), buf = await a.arrayBuffer(), manda = async (b) => { const x = await api('leer', b); if (!x.ok) throw Object.assign(new Error(x.motivo === 'escaneado' ? 'Ese archivo es una imagen sin texto. Tómale foto a cada página y súbelas' : x.error || 'No se pudo leer'), { motivo: x.motivo, claro: true }); return x; };
+  if (/\.(txt|pegado)$/.test(nom)) return manda(new Blob([buf.slice(0, 24000)]));
+  if (/\.(pdf|docx)$/.test(nom)) { if (buf.byteLength > 8e6) throw Object.assign(new Error('Ese archivo pesa más de 8 MB. Tómale foto a cada página'), { claro: true }); return manda(new Blob([buf])); }
+  if (/\.(xls|numbers|ods|doc)$/.test(nom)) throw Object.assign(new Error('Guárdalo como .xlsx, .csv o .pdf y súbelo otra vez'), { claro: true });
+  let hojas; try { hojas = /\.(csv|tsv)$/.test(nom) ? hojaCsv(buf) : await hojasXlsx(buf); } catch { throw Object.assign(new Error('No pudimos abrir ese archivo. Súbelo en Excel, CSV, PDF o Word'), { claro: true }); }
+  hojas = hojas.filter(([, f]) => f.some((x) => x.some(Boolean))); if (!hojas.length) throw Object.assign(new Error('Ese archivo está vacío'), { claro: true });
+  const l = hojas.map((h) => platillosDe(h, hojas.length > 1)); if (l.some(Boolean)) return { platillos: l.filter(Boolean).flat() };
+  return manda(new Blob([hojas.map(([, f]) => f.map((x) => x.filter(Boolean).join(' | ')).filter(Boolean).join('\n')).join('\n\n').slice(0, 24000)]));
 }
 // Lista de restaurantes, altas y quién entra a cada uno
 const aSlug = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
@@ -481,7 +603,7 @@ function monta() {
   panel = new (ancha.matches ? Computadora : Celular)({});
   vista = document.getElementById(ancha.matches ? 'computadora' : 'celular').content;
   if (guardado) panel.state = { ...guardado, hoja: null, pantalla: ancha.matches && guardado.pantalla === 'editar' ? 'menu' : !ancha.matches && guardado.pantalla === 'menu' && (guardado.edId != null || guardado.nuevo) ? 'editar' : guardado.pantalla };
-  else { const p = location.hash.slice(1); panel.state = ['inicio', 'menu', 'menus', 'hoy', 'semana', 'restaurante', 'plantillas'].includes(p) ? { pantalla: p } : {}; }
+  else { const p = location.hash.slice(1); panel.state = ['inicio', 'menu', 'menus', 'hoy', 'semana', 'restaurante', 'plantillas', 'subir'].includes(p) ? { pantalla: p } : {}; }
   if (panel.state.pantalla === undefined) delete panel.state.pantalla;
   render(null, document.getElementById('app'));
   pinta();
@@ -499,6 +621,7 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel && panel.s(
 addEventListener('beforeunload', (e) => { if (panel && panel.sucio(panel.s())) e.preventDefault(); });
 ancha.addEventListener('change', () => Celular && monta());
 const letrero = (txt, boton) => { const c = document.getElementById('app'), p = Object.assign(document.createElement('p'), { textContent: txt }); p.style.cssText = 'margin:0;padding:32px 24px 16px;font:600 19px/1.4 Figtree,sans-serif;color:#12302B'; c.replaceChildren(p); if (boton) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: boton, onclick: () => location.reload() }); b.style.cssText = 'margin:0 24px;min-height:52px;padding:0 24px;border:0;border-radius:12px;background:#0E6B5C;color:#fff;font:700 18px Figtree,sans-serif'; c.append(b); } };
+async function semana() { try { const x = await api('semana'); if (x.ok) panel.setState({ sem: x.sem }); } catch {} }
 async function inicia() {
   letrero('Abriendo…');
   try {
@@ -512,13 +635,14 @@ async function inicia() {
     const { ok, motivo, ...datos } = await api('menu'); if (!ok) throw Object.assign(new Error(), { motivo });
     document.getElementById('app').replaceChildren();
     Celular = crea(false, Base, datos); Computadora = crea(true, Base, datos);
-    monta(); history.replaceState({ p: anterior }, '');
+    monta(); history.replaceState({ p: anterior }, ''); semana();
   } catch (e) { console.error(e); letrero(e.motivo === 'sesion' ? 'Tu sesión terminó. Vuelve a entrar con Google.' : 'No pudimos abrir tu menú. Revisa tu señal e inténtalo otra vez.', e.motivo === 'sesion' ? 'Volver a entrar' : 'Intentar otra vez'); }
 }
 // Al volver a esta pestaña trae lo último, por si se cambió algo desde otro teléfono o computadora
 document.addEventListener('visibilitychange', async () => {
   const quieto = () => { const s = panel.s(); return !s.hoja && !s.masivo && !panel.sucio(s); };
   if (document.hidden || !Celular || !quieto()) return;
+  semana();
   try { const { ok, ...x } = await api('menu'); if (ok && x.version > panel.s().version && quieto()) panel.setState(x); } catch {}
 });
 inicia();

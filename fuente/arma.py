@@ -20,7 +20,7 @@ async function api(que, manda) {
   return r.json();
 }
 function crea(WEB, DCLogic, DATOS) {
-"""+app+'\nreturn Component;\n}\n'+open(AQUI+'/restaurantes.js').read()+open(AQUI+'/motor.js').read()
+"""+app+'\nreturn Component;\n}\n'+open(AQUI+'/importa.js').read()+open(AQUI+'/restaurantes.js').read()+open(AQUI+'/motor.js').read()
 open(PUB+'app.js','w').write(app); v=hashlib.md5((app+CEL+WEB+SUC).encode()).hexdigest()[:8]
 open(PUB+'index.html','w').write(im(f'''<!doctype html>
 <html lang="es-MX">

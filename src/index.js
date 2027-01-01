@@ -23,14 +23,16 @@ export default {
     if (!u.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     const correo = await quien(req); if (!correo) return di({ ok: false, motivo: 'sesion' }, 401);
     if (req.method !== 'GET' && req.headers.get('Origin') !== u.origin) return di({ ok: false }, 403);
-    if (Number(req.headers.get('Content-Length') || 0) > 3e6) return di({ ok: false, motivo: 'datos', error: 'El archivo pesa demasiado' }, 413);
+    if (Number(req.headers.get('Content-Length') || 0) > (u.pathname === '/api/leer' ? 8.1e6 : 3e6)) return di({ ok: false, motivo: 'datos', error: 'El archivo pesa demasiado' }, 413);
     const admin = ADMINS.includes(correo), ruta = `${req.method} ${u.pathname}`, id = u.searchParams.get('r') || '';
     try {
       if (ruta === 'GET /api/yo') return di({ ok: true, correo, admin, restaurantes: admin ? await env.MENUS.todos() : await env.MENUS.mios(correo) });
-      if (u.pathname === '/api/menu' || u.pathname === '/api/foto') {
+      if (['/api/menu', '/api/foto', '/api/leer', '/api/semana'].includes(u.pathname)) {
         if (!admin && !await env.MENUS.puede(correo, id)) return di({ ok: false, motivo: 'permiso' }, 403);
         if (ruta === 'GET /api/menu') { const x = await env.MENUS.lee(id); return x ? di({ ok: true, ...x }) : di({ ok: false, motivo: 'permiso' }, 404); }
         if (ruta === 'PUT /api/menu') { const { version, estado } = await req.json(); return di(await env.MENUS.guarda(id, version, estado, correo)); }
+        if (ruta === 'GET /api/semana') return di({ ok: true, sem: await env.MENUS.semana(id) });
+        if (ruta === 'POST /api/leer') return di(await env.MENUS.leeMenu(id, await req.arrayBuffer()));
         if (ruta === 'POST /api/foto') return di(await env.MENUS.foto(await req.arrayBuffer()));
       }
       if (u.pathname === '/api/restaurantes' || u.pathname === '/api/accesos') {
