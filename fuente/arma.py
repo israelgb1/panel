@@ -37,6 +37,13 @@ open(PUB+'index.html','w').write(im(f'''<!doctype html>
 @font-face{{font-family:'Host Autor';src:url(https://menu.bienvisto.com.mx/plantillas/autor/fuentes/host.woff2) format('woff2');font-weight:300 800;font-display:swap}}
 @font-face{{font-family:'Zilla Autor';src:url(https://menu.bienvisto.com.mx/plantillas/autor/fuentes/zilla.woff2) format('woff2');font-weight:300 400;font-display:swap}}
 @font-face{{font-family:'Pincel Autor';src:url(https://menu.bienvisto.com.mx/plantillas/autor/fuentes/pincel.woff2) format('woff2');font-weight:400;font-display:swap}}
+@font-face{{font-family:'Tallada Autor';src:url(https://menu.bienvisto.com.mx/plantillas/autor/fuentes/tallada.woff2) format('woff2');font-weight:300 700;font-display:swap}}
+@font-face{{font-family:'Buril Autor';src:url(https://menu.bienvisto.com.mx/plantillas/autor/fuentes/buril.woff2) format('woff2');font-weight:300 700;font-display:swap}}
+@font-face{{font-family:'Redonda Autor';src:url(https://menu.bienvisto.com.mx/plantillas/autor/fuentes/redonda.woff2) format('woff2');font-weight:300 700;font-display:swap}}
+@font-face{{font-family:'Fina Autor';src:url(https://menu.bienvisto.com.mx/plantillas/autor/fuentes/fina.woff2) format('woff2');font-weight:300 700;font-display:swap}}
+@font-face{{font-family:'Plana Autor';src:url(https://menu.bienvisto.com.mx/plantillas/autor/fuentes/plana.woff2) format('woff2');font-weight:300 700;font-display:swap}}
+@font-face{{font-family:'Carrizo Autor';src:url(https://menu.bienvisto.com.mx/plantillas/autor/fuentes/carrizo.woff2) format('woff2');font-weight:300 700;font-display:swap}}
+@font-face{{font-family:'Seca Autor';src:url(https://menu.bienvisto.com.mx/plantillas/autor/fuentes/seca.woff2) format('woff2');font-weight:300 700;font-display:swap}}
 @font-face{{font-family:'Mynerve Autor';src:url(https://menu.bienvisto.com.mx/plantillas/autor/fuentes/mynerve.woff2) format('woff2');font-weight:400;font-display:swap}}
 html{{-webkit-text-size-adjust:100%}}body{{margin:0;background:#fff}}
 button,a,input,select,textarea{{touch-action:manipulation}}
